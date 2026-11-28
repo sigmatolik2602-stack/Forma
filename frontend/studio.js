@@ -130,7 +130,7 @@ window.FormaStudio = (() => {
           <text fill="${c}" font-size="${e.size*.3528}" clip-path="url(#${id})">${cell.split('\n').map((part,index) =>
             `<tspan x="${cx+1}" y="${cy+1+e.size*.45*(index+1)}">${esc(part)}</tspan>`).join('')}</text>`;
       }).join('')).join('') : '';
-      const logo = `<image href="/imax-logo.png" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+      const logo = `<text x="${x}" y="${y+e.size*.36}" fill="${c}" font-weight="700" font-size="${e.size*.3528}">Atlas</text>`;
       const shape = {text,frame,line,signature:text+line,qr,image,table,logo}[e.kind];
       const hit = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" stroke="${active ? '#2563eb' : 'transparent'}"
         stroke-width=".6" pointer-events="${e.kind === 'frame' ? 'stroke' : 'all'}"/>`;

@@ -4,11 +4,6 @@ services:
       context: .
       secrets:
         - forma_build_ca
-  worker:
-    build:
-      context: .
-      secrets:
-        - forma_build_ca
 secrets:
   forma_build_ca:
     file: ${FORMA_BUILD_CA:-/etc/ssl/certs/ca-certificates.crt}

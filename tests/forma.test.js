@@ -1,0 +1,120 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from '../server/index.js';
+import { workOnce } from '../server/batches.js';
+import { createHmac, createCipheriv, randomBytes } from 'node:crypto';
+import { masterFile } from '../server/core.js';
+
+const directory=await mkdtemp(join(tmpdir(),'forma-node-test-'));
+const external=async(url,options)=>{
+  if (options.method!=='POST') return Response.json({supportedGenerationMethods:['generateContent']});
+  const body=JSON.parse(options.body);
+  let data={action:'add_person',full_name:'Аида',group_name:'Python'};
+  if (body.max_tokens===8) data={ok:true};
+  if (JSON.stringify(body).includes('голубым')) data={message:'Подготовлено',edits:[{action:'background',color:'#eef5ff'}]};
+  return Response.json(url.includes('nvidia')?{choices:[{message:{content:JSON.stringify(data)}}]}
+    :{candidates:[{content:{parts:[{text:JSON.stringify(data)}]}}]});
+};
+const {app,store,close}=createApp({database:join(directory,'forma.db'),transport:external,worker:false});
+let server,base,cookie='';
+before(async()=>{
+  server=await new Promise(resolve=>{const result=app.listen(0,'127.0.0.1',()=>resolve(result));});
+  base='http://127.0.0.1:'+server.address().port+'/api/v1';
+});
+after(async()=>{
+  await new Promise(resolve=>server.close(resolve));
+  close();
+  await rm(directory,{recursive:true,force:true});
+});
+async function request(path,method='GET',body,jar=cookie){
+  const response=await fetch(base+path,{method,headers:{...(jar?{Cookie:jar}:{}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'})},
+    body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});
+  const type=response.headers.get('content-type')??'';
+  return {status:response.status, cookie:response.headers.get('set-cookie')?.split(';')[0],
+    data:type.includes('application/json')?await response.json():Buffer.from(await response.arrayBuffer())};
+}
+let doc,person;
+test('first launch creates the Atlas owner without an environment file',async()=>{
+  assert.deepEqual((await request('/auth/setup')).data,{required:true});
+  const created=await request('/auth/setup','POST',{email:'atlas@example.test',password:'atlas-test-password-2026'});
+  assert.equal(created.status,201);
+  cookie=created.cookie;
+  assert.equal((await request('/me')).data.name,'Atlas');
+  assert.equal((await request('/auth/setup','POST',{email:'another@example.test',password:'another-test-password'})).status,409);
+  assert.equal((await request('/documents','GET',undefined,'')).status,401);
+});
+test('the Atlas starter supports PDF export and optimistic edits',async()=>{
+  const starter=(await request('/templates')).data[0];
+  assert.equal(starter.id,'atlas-reference');
+  const result=await request('/documents','POST',{title:'Справка Atlas',category:'reference',mode:'canvas',layout:starter.layouts.ru});
+  assert.equal(result.status,201,JSON.stringify(result.data));
+  doc=result.data;
+  const version=await request('/documents/'+doc.id,'PATCH',{...doc,title:'Справка Atlas 2'});
+  assert.equal(version.status,200,JSON.stringify(version.data));
+  assert.equal((await request('/documents/'+doc.id,'PATCH',doc)).status,409);
+  doc=version.data;
+  const pdf=await request('/documents/'+doc.id+'/pdf');
+  assert.equal(pdf.status,200,JSON.stringify(pdf.data));
+  assert.equal(pdf.data.subarray(0,4).toString(),'%PDF');
+});
+test('NVIDIA settings and confirmation add a real person, without returning the key',async()=>{
+  const key='this-is-a-synthetic-test-key';
+  const settings=await request('/ai/settings','PUT',{provider:'nvidia',model:'nvidia/example',key});
+  assert.equal(settings.status,200);
+  assert.equal((await request('/ai/settings')).data.providers.nvidia.configured,true);
+  assert.ok(!JSON.stringify(settings.data).includes(key));
+  assert.ok(!store.get('SELECT token FROM nvidia_settings').token.includes(key));
+  const plan=await request('/ai/chat','POST',{message:'Добавь Аиду',provider:'nvidia',language:'ru'});
+  assert.equal(plan.status,200,JSON.stringify(plan.data));
+  assert.equal((await request('/people')).data.length,0);
+  const applied=await request('/ai/plans/'+plan.data.id+'/confirm','POST');
+  assert.equal(applied.status,200);
+  person=applied.data.person;
+  assert.equal(person.full_name,'Аида');
+  assert.equal((await request('/ai/plans/'+plan.data.id+'/confirm','POST')).data.person.id,person.id);
+  const canvas=await request('/ai/editor','POST',{layout:JSON.parse(doc.layout),page:0,message:'Сделай фон голубым',provider:'nvidia'});
+  assert.equal(canvas.status,200,JSON.stringify(canvas.data));
+  assert.equal(canvas.data.layout.background,'#eef5ff');
+});
+test('an existing encrypted Gemini key remains readable after migration',async()=>{
+  const org=store.get('SELECT id FROM organizations').id,key=masterFile(store),iv=randomBytes(16),time=Buffer.alloc(8);
+  time.writeBigUInt64BE(BigInt(Math.floor(Date.now()/1000)));
+  const cipher=createCipheriv('aes-128-cbc',key.subarray(16),iv);
+  const data=Buffer.concat([Buffer.from([128]),time,iv,cipher.update('legacy-synthetic-key'),cipher.final()]);
+  const tag=createHmac('sha256',key.subarray(0,16)).update(data).digest();
+  store.run('INSERT INTO gemini_settings VALUES(?,?,?)',org,Buffer.concat([data,tag]).toString('base64url'),'gemini-flash-latest');
+  assert.equal((await request('/ai/settings')).data.providers.gemini.configured,true);
+  const action=await request('/ai/chat','POST',{provider:'gemini',message:'Добавь Аиду'});
+  assert.equal(action.status,200);
+});
+test('batch issuance and QR verification work',async()=>{
+  const plan=await request('/batches/preview','POST',{groups:['Python'],document:{title:'Сертификат',body:'{{person.full_name}}'}});
+  assert.equal(plan.data.count,1);
+  assert.equal((await request('/batches','POST',{id:plan.data.id})).status,202);
+  assert.ok(workOnce(store));assert.ok(workOnce(store));
+  assert.equal((await request('/batches/'+plan.data.id)).data.counts.issued,1);
+  const issued=(await request('/documents?archive=true')).data[0];
+  assert.equal(issued.rendered,'Аида');
+  const publicView=await request('/verify/'+issued.token,'GET',undefined,'');
+  assert.equal(publicView.data.status,'issued');
+  assert.equal(publicView.data.recipient,undefined);
+  const exported=await request('/documents/'+issued.id+'/docx');
+  assert.equal(exported.status,200);
+  assert.ok(exported.data.subarray(0,2).equals(Buffer.from('PK')));
+});
+test('CSV import and DOCX text import run on the JavaScript API',async()=>{
+  const csv=Buffer.from('full_name,group_name\nИван,JavaScript\nИван,JavaScript');
+  const inspected=await request('/people/import?format=csv&inspect=true','POST',csv);
+  assert.deepEqual(inspected.data.sheets[0].columns,['full_name','group_name']);
+  const plan=await request('/people/import?format=csv','POST',csv);
+  assert.equal(plan.data.count,1);
+  assert.equal((await request('/imports/'+plan.data.id+'/commit','POST')).data.imported,1);
+  const issued=(await request('/documents?archive=true')).data[0];
+  const word=await request('/documents/'+issued.id+'/docx');
+  const imported=await request('/templates/import-docx','POST',word.data);
+  assert.equal(imported.status,200,JSON.stringify(imported.data));
+  assert.ok(imported.data.body.includes('Аида'));
+});

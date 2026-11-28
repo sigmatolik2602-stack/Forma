@@ -20,9 +20,7 @@ services:
   web:
     environment:
       FORMA_PUBLIC_URL: https://${FORMA_HOST:?Set FORMA_HOST}
-      FORWARDED_ALLOW_IPS: ${FORMA_PROXY_ADDRESS:-172.31.240.10}
-    restart: unless-stopped
-  worker:
+      FORMA_TRUST_PROXY: ${FORMA_PROXY_ADDRESS:-172.31.240.10}
     restart: unless-stopped
 
 volumes:
