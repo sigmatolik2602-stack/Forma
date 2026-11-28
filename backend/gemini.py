@@ -12,6 +12,7 @@ from backend import main as core
 
 router = APIRouter(prefix=core.API + "/ai/settings")
 DEFAULT_MODEL = "gemini-flash-latest"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3-nano-30b-a3b"
 NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
@@ -38,7 +39,7 @@ def settings(org, provider="gemini"):
         except (OSError, ValueError, InvalidToken):
             core.fail(503, "ai_credentials_unavailable")
     if provider == "nvidia":
-        return os.getenv("NVIDIA_API_KEY", ""), os.getenv("FORMA_NVIDIA_MODEL", "")
+        return os.getenv("NVIDIA_API_KEY", ""), os.getenv("FORMA_NVIDIA_MODEL") or DEFAULT_NVIDIA_MODEL
     return os.getenv("GEMINI_API_KEY", ""), os.getenv("FORMA_GEMINI_MODEL") or DEFAULT_MODEL
 
 

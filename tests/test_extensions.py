@@ -451,3 +451,32 @@ class ExtensionsTest(unittest.TestCase):
         result = self.client.post("/api/v1/ai/plans/"+plan.json()["id"]+"/confirm")
         self.assertEqual(result.status_code,200,result.text)
         self.assertEqual(self.client.get("/api/v1/people").json()[0]["full_name"], "NVIDIA test")
+
+    def test_imax_starter_and_canvas_ai_preview(self):
+        import httpx
+        starter = self.client.get("/api/v1/templates").json()[0]
+        self.assertEqual(starter["id"], "imax-reference")
+        original = starter["layouts"]["ru"]
+        self.assertEqual((original["width"], original["height"]), (210, 297))
+        self.assertTrue(any(item["slot"] == "logo" for item in original["elements"]))
+        self.assertTrue(any(item["kind"] == "signature" for item in original["elements"]))
+        changes = {"message":"Готово к предпросмотру","edits":[
+            {"action":"background","color":"#edf0ff"},
+            {"action":"update","index":4,"text":"НОВАЯ СПРАВКА","size":20},
+        ]}
+        upstream = httpx.Response(200, request=httpx.Request("POST", "https://generativelanguage.googleapis.com"),
+                                  json={"candidates":[{"content":{"parts":[{"text":json.dumps(changes)}]}}]})
+        with patch.dict(os.environ, {"GEMINI_API_KEY":"test","FORMA_GEMINI_MODEL":"test-model"}), \
+                 patch("backend.workflows.httpx.post", return_value=upstream):
+            response = self.client.post("/api/v1/ai/editor", json={"layout":original, "message":"Измени заголовок"})
+        self.assertEqual(response.status_code, 200, response.text)
+        layout = response.json()["layout"]
+        self.assertEqual(layout["background"], "#edf0ff")
+        self.assertEqual(layout["elements"][4]["text"], "НОВАЯ СПРАВКА")
+        self.assertEqual(self.client.get("/api/v1/documents").json(), [])
+        result = self.client.post("/api/v1/documents", json={"title":"Справка","mode":"canvas","layout":layout})
+        self.assertEqual(result.status_code, 201, result.text)
+        key = result.json()["id"]
+        pdf = self.client.get("/api/v1/documents/" + key + "/pdf")
+        self.assertEqual(pdf.status_code, 200, pdf.text[:160] if not pdf.is_success else "")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))

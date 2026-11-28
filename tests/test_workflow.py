@@ -38,7 +38,7 @@ class WorkflowTest(unittest.TestCase):
                 self.assertEqual(client.post(url).json()["id"], first.json()["id"])
                 self.assertEqual(len(client.get("/api/v1/documents").json()), 1)
                 self.assertEqual(client.post("/api/v1/templates", json=draft.model_dump()).status_code, 201)
-                self.assertEqual(len(client.get("/api/v1/templates").json()), 3)
+                self.assertEqual(len(client.get("/api/v1/templates").json()), len(main.TEMPLATES) + 1)
 
     def test_import_issue_and_tenant_boundaries(self):
         with tempfile.TemporaryDirectory() as directory:

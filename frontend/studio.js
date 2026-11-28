@@ -15,6 +15,19 @@ window.FormaStudio = (() => {
     const id = [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
     return {id,kind,text:'',x:20,y:20,width:70,height:20,size:14,align:'L',color:'#111111',...values};
   }
+  const measure = document.createElement('canvas').getContext('2d');
+  function wrap(text,width,size,bold) {
+    measure.font = `${bold ? 'bold ' : ''}${size * .3528 * 10}px Arial`;
+    return text.split('\n').flatMap(line => {
+      const result = [];
+      let row = '';
+      for (const word of line.split(/ +/)) {
+        if (row && measure.measureText(row + ' ' + word).width > width*10) { result.push(row); row = word; }
+        else row = row ? row + ' ' + word : word;
+      }
+      return [...result,row];
+    }).slice(0,100);
+  }
   function initial(doc) {
     return {width:297,height:210,elements:[
       element('frame',{x:9,y:9,width:279,height:192}),
@@ -39,6 +52,11 @@ window.FormaStudio = (() => {
       en:['Table','Rows','Columns','Header row','Cell','Add page','Remove page'],
       uz:['Jadval','Qatorlar','Ustunlar','Sarlavha qatori','Katak','Sahifa qo‘shish','Sahifani o‘chirish']
     }[lang] ?? [];
+    const controls = {
+      ru:['Логотип','Фон страницы','Цвет фона','Элементы страницы','Выше','Ниже','Жирный'],
+      en:['Logo','Page background','Background color','Page elements','Raise','Lower','Bold'],
+      uz:['Logotip','Sahifa foni','Fon rangi','Sahifa elementlari','Yuqoriga','Pastga','Qalin']
+    }[lang] ?? [];
     const imageLabel = {ru:'Изображение',en:'Image',uz:'Rasm'}[lang] ?? 'Изображение';
     const action = (key, name, disabled = false) =>
       `<button type="button" data-studio="${key}" ${disabled ? 'disabled' : ''}>${esc(name)}</button>`;
@@ -58,6 +76,9 @@ window.FormaStudio = (() => {
       const pageOptions = Object.entries(sizes).map(([key, [w,h]]) =>
         `<option ${canvas.width === w && canvas.height === h ? 'selected' : ''}>${key}</option>`).join('');
       const isPreset = Object.values(sizes).some(([w,h]) => w === canvas.width && h === canvas.height);
+      const files = (label,slot) => `<label class="studio-upload">${esc(label)}<input type="file"
+        accept="image/png,image/jpeg,.svg,.pdf" data-studio-file="${slot}"></label>`;
+      const background = () => `<rect width="${canvas.width}" height="${canvas.height}" fill="${esc(canvas.background ?? '#ffffff')}"/>`;
       const properties = e ? `
         ${unit('x','X · mm',e.x,0,600)}${unit('y','Y · mm',e.y,0,600)}
         ${unit('width',label(9)+' · mm',e.width,1,600)}${unit('height',label(10)+' · mm',e.height,1,600)}
@@ -68,29 +89,33 @@ window.FormaStudio = (() => {
           <div class="table-wrap studio-text"><table class="studio-cells"><tbody>${e.cells.map((row,r) => `<tr>${row.map((text,c) =>
             `<td><textarea data-studio-cell="${r}:${c}" aria-label="${esc(tableLabels[4])} ${r+1} · ${c+1}" maxlength="800">${esc(text)}</textarea></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
         ${['text','signature'].includes(e.kind) ? `<label class="studio-text">${label(0)}<textarea data-studio-field="text" maxlength="4000">${esc(e.text)}</textarea></label>
-          ${unit('size',label(11),e.size,6,96)}<label>${label(13)}<select data-studio-field="align">
+          ${unit('size',label(11),e.size,6,96)}<label><input type="checkbox" data-studio-field="bold" ${e.bold ? 'checked' : ''}>${controls[6]}</label><label>${label(13)}<select data-studio-field="align">
           ${['L','C','R'].map((align) => `<option ${align === e.align ? 'selected' : ''}>${align}</option>`).join('')}</select></label>` : ''}
         <label>${label(12)}<input type="color" data-studio-field="color" value="${e.color}"></label>
-        ${action('remove',label(7))}` : `<p class="muted">${label(14)}</p>`;
+        ${action('raise',controls[4],canvas.elements.at(-1) === e)}${action('lower',controls[5],canvas.elements[0] === e)}${action('remove',label(7))}` : `<p class="muted">${label(14)}</p>`;
       container.innerHTML = `<div class="studio-toolbar actions"><label>${label(8)}<select data-studio-page>${[layout,...layout.pages].map((_,index) =>
           `<option value="${index}" ${pageIndex === index ? 'selected' : ''}>${index+1}</option>`).join('')}</select></label>
         ${locked ? '' :
         kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:table',tableLabels[0],canvas.elements.length >= 60) +
         action('add-page',tableLabels[5],layout.pages.length >= 11) + action('remove-page',tableLabels[6],pageIndex === 0) +
         action('undo',label(5),!past.length) + action('redo',label(6),!future.length) +
-        (canvas.elements.length < 60 ? `<label class="studio-upload">${imageLabel}<input type="file" accept="image/png,image/jpeg,.svg,.pdf" data-studio-file></label>` : '') +
+        (canvas.elements.length < 60 ? files(imageLabel,'image')+files(controls[0],'logo')+files(controls[1],'background') : '') +
+        `<label>${controls[2]}<input type="color" data-studio-field="background" value="${esc(canvas.background ?? '#ffffff')}"></label>` +
         `<label>${label(8)}<select data-studio-field="page">${isPreset ? '' : '<option selected>mm</option>'}${pageOptions}</select></label>`}</div>
         <div class="studio-workspace"><div class="studio-board"><svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
-          <rect width="${canvas.width}" height="${canvas.height}" fill="white"/>
+          ${background()}
           ${canvas.elements.map((item) => drawElement(item, item.id === selected)).join('')}
-        </svg></div>${locked ? '' : `<div class="studio-properties">${properties}</div>`}</div>`;
+        </svg></div>${locked ? '' : `<div class="studio-inspector"><label>${controls[3]}<select data-studio-select>
+          <option value="">—</option>${canvas.elements.slice().reverse().map(item => `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>
+          ${esc(item.slot === 'logo' ? controls[0] : item.slot === 'background' ? controls[1] : (item.text.split('\n')[0].slice(0,55) || item.kind))}</option>`).join('')}
+          </select></label><div class="studio-properties">${properties}</div></div>`}</div>`;
     }
     function drawElement(e, active) {
       const {x,y,width:w,height:h,color:c} = e;
       const angle = e.align === 'C' ? ['middle',x+w/2] : e.align === 'R' ? ['end',x+w-2] : ['start',x+2];
-      const lines = e.text.split('\n').slice(0,100);
+      const lines = wrap(e.text,w-4,e.size,e.bold);
       const text = `<clipPath id="clip-${e.id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath>
-        <text fill="${c}" font-size="${e.size * .3528}" text-anchor="${angle[0]}" clip-path="url(#clip-${e.id})" pointer-events="none">
+        <text fill="${c}" font-weight="${e.bold ? 700 : 400}" font-size="${e.size * .3528}" text-anchor="${angle[0]}" clip-path="url(#clip-${e.id})" pointer-events="none">
         ${lines.map((line,index) => `<tspan x="${angle[1]}" y="${y + e.size * .45 * (index+1)}">${esc(line)}</tspan>`).join('')}</text>`;
       const frame = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${c}" stroke-width=".35"/>`;
       const line = `<line x1="${x}" x2="${x+w}" y1="${y+h}" y2="${y+h}" stroke="${c}" stroke-width=".35"/>`;
@@ -105,7 +130,8 @@ window.FormaStudio = (() => {
           <text fill="${c}" font-size="${e.size*.3528}" clip-path="url(#${id})">${cell.split('\n').map((part,index) =>
             `<tspan x="${cx+1}" y="${cy+1+e.size*.45*(index+1)}">${esc(part)}</tspan>`).join('')}</text>`;
       }).join('')).join('') : '';
-      const shape = {text,frame,line,signature:text+line,qr,image,table}[e.kind];
+      const logo = `<image href="/imax-logo.png" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+      const shape = {text,frame,line,signature:text+line,qr,image,table,logo}[e.kind];
       const hit = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" stroke="${active ? '#2563eb' : 'transparent'}"
         stroke-width=".6" pointer-events="${e.kind === 'frame' ? 'stroke' : 'all'}"/>`;
       return `<g data-element="${e.id}">${shape}${hit}</g>`;
@@ -130,6 +156,12 @@ window.FormaStudio = (() => {
           layout.pages.splice(pageIndex-1,1);
           pageIndex--;
           selected = null;
+        } else if (key === 'raise' || key === 'lower') {
+          const index = canvas.elements.indexOf(current());
+          const other = index + (key === 'raise' ? 1 : -1);
+          if (index >= 0 && other >= 0 && other < canvas.elements.length) {
+            [canvas.elements[index],canvas.elements[other]] = [canvas.elements[other],canvas.elements[index]];
+          }
         } else if (key === 'remove') {
           canvas.elements = canvas.elements.filter((item) => item.id !== selected);
           selected = null;
@@ -146,6 +178,11 @@ window.FormaStudio = (() => {
       draw();
     });
     container.addEventListener('change', async (event) => {
+      if (event.target.matches('[data-studio-select]')) {
+        selected = event.target.value;
+        draw();
+        return;
+      }
       if (event.target.matches('[data-studio-page]')) {
         pageIndex = Number(event.target.value);
         selected = null;
@@ -159,7 +196,7 @@ window.FormaStudio = (() => {
         commit(before);
         // Update the board without removing the focused cell editor.
         const board = container.querySelector('[data-board]');
-        board.innerHTML = `<rect width="${canvas.width}" height="${canvas.height}" fill="white"/>` +
+        board.innerHTML = `<rect width="${canvas.width}" height="${canvas.height}" fill="${esc(canvas.background ?? '#ffffff')}"/>` +
           canvas.elements.map(item => drawElement(item,item.id === selected)).join('');
         return;
       }
@@ -175,9 +212,21 @@ window.FormaStudio = (() => {
           const asset = await upload(file,format);
           if (!container.isConnected || canvas !== page || canvas.elements.length >= 60) return;
           const before = structuredClone(layout);
+          const slot = input.dataset.studioFile;
+          const previous = canvas.elements.find(item => item.slot === slot);
           const scale = Math.min(Math.min(90,canvas.width-20) / asset.width, Math.min(65,canvas.height-20) / asset.height);
-          const item = element('image',{asset_id:asset.id,width:Math.max(1,asset.width*scale),height:Math.max(1,asset.height*scale)});
-          canvas.elements.push(item);
+          const geometry = slot === 'background'
+            ? {x:0,y:0,width:canvas.width,height:canvas.height,slot}
+            : slot === 'logo'
+              ? {x:15,y:14,width:Math.min(68,canvas.width-15),height:17,slot}
+              : {width:Math.max(1,asset.width*scale),height:Math.max(1,asset.height*scale)};
+          const item = element('image',{...geometry,asset_id:asset.id});
+          if (previous && slot === 'logo') {
+            for (const key of ['x','y','width','height']) item[key] = previous[key];
+          }
+          if (previous) canvas.elements.splice(canvas.elements.indexOf(previous),1,item);
+          else if (slot === 'background') canvas.elements.unshift(item);
+          else canvas.elements.push(item);
           selected = item.id;
           commit(before);
           draw();
@@ -188,7 +237,8 @@ window.FormaStudio = (() => {
       const field = event.target.dataset.studioField;
       if (!field || locked) return;
       const before = structuredClone(layout);
-      if (field === 'page' && sizes[event.target.value]) {
+      if (field === 'background') canvas.background = event.target.value;
+      else if (field === 'page' && sizes[event.target.value]) {
         const [width,height] = sizes[event.target.value];
         for (const item of canvas.elements) {
           item.width = Math.min(item.width,width);
@@ -248,7 +298,17 @@ window.FormaStudio = (() => {
     container.addEventListener('pointerup',endDrag);
     container.addEventListener('pointercancel',endDrag);
     draw();
-    return () => structuredClone(layout);
+    const snapshot = () => structuredClone(layout);
+    snapshot.page = () => pageIndex;
+    snapshot.replace = (after) => {
+      const before = snapshot();
+      layout = structuredClone(after);
+      layout.pages ??= [];
+      selected = null;
+      commit(before);
+      draw();
+    };
+    return snapshot;
   }
   return {mount};
 })();

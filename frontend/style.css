@@ -45,3 +45,5 @@ dialog{background:var(--base);color:var(--text);border:1px solid var(--line);bor
 .flow-toolbar{margin-bottom:12px;align-items:center}.flow-toolbar button{font-size:12px}.flow-format{display:flex;align-items:center;gap:7px;font-size:12px}.flow-format input{width:auto}
 .org-mark img{width:100%;height:100%;object-fit:contain}.organization-logo{max-width:150px;max-height:80px}.role-picker{width:auto}
 .studio-cells textarea{min-width:82px;width:100%;min-height:42px;font-size:12px}.studio-cells td{padding:4px}
+.studio-inspector{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:9px;min-width:0}.studio-board{max-width:800px;margin-inline:auto;width:100%}.studio-toolbar input[type=color]{height:37px;padding:4px}.studio-toolbar .studio-upload{border:1px solid var(--line);padding:4px 7px;border-radius:8px}.studio-properties input[type=checkbox]{width:auto}
+.canvas-chat{margin-top:16px;padding:14px;display:grid;gap:10px}.canvas-chat .actions{align-items:end}.canvas-chat textarea{min-height:52px}.canvas-chat label{font-size:13px}.studio-inspector>label{font-size:13px}

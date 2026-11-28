@@ -553,7 +553,8 @@ def issue_document(c, row, company, snapshot=None, parameters=None):
             try:
                 studio.render(canvas, output)
             finally:
-                output.fonts["forma"].close()
+                for font in output.fonts.values():
+                    font.close()
         except (ValueError, FPDFException):
             fail(422, "layout_overflow")
         rendered_layout = canvas.model_dump_json()
@@ -597,6 +598,9 @@ def verify(token: str, request: Request):
 def canvas_pdf(canvas):
     output = FPDF(format=(canvas.width, canvas.height))
     output.add_font("Forma", fname=FONT)
+    bold = Path(FONT).with_name(Path(FONT).stem + "-Bold" + Path(FONT).suffix)
+    if bold.is_file():
+        output.add_font("Forma", style="B", fname=bold)
     return output
 
 
@@ -623,7 +627,8 @@ def pdf(key: str, request: Request, version: int | None = None):
         try:
             studio.render(canvas, output, verification_image(row, request), images)
         except (ValueError, FPDFException):
-            output.fonts["forma"].close()
+            for font in output.fonts.values():
+                font.close()
             fail(422, "layout_overflow")
         return pdf_response(output, key)
     output = FPDF(orientation="L" if row["mode"] == "canvas" else "P")
@@ -668,6 +673,9 @@ def dashboard(request: Request):
 
 
 TEMPLATES = [
+    {"id": "imax-reference", "category": "reference", "mode": "canvas",
+     "titles": {lang: values[0] + " · iMax" for lang, values in studio.REFERENCE.items()},
+     "bodies": {lang: "" for lang in LANGUAGES}},
     {"id": "certificate", "category": "certificate", "mode": "canvas",
      "titles": {"ru": "Сертификат", "uz": "Sertifikat", "en": "Certificate"},
      "bodies": {"ru": "Настоящий сертификат выдан {{person.full_name}}.\n\n{{company.name}}\n\nПодпись ____________________",
@@ -702,7 +710,10 @@ def template_list(c, user, only_favorites=False):
                         "bodies": {lang: draft.body for lang in LANGUAGES},
                         "language": draft.language, "layout": draft.layout, "formatted": draft.formatted,
                         "version": row["version"], "status": row["status"]})
-    return [item | {"favorite": item["id"] in favorites} for item in results]
+    logo = organization.profile(c, user["org"], user["name"]).logo
+    return [item | {"favorite": item["id"] in favorites}
+            | ({"layouts": {lang: studio.reference_layout(lang, logo) for lang in LANGUAGES}}
+               if item["id"] == "imax-reference" else {}) for item in results]
 
 
 class Favorite(BaseModel):
@@ -788,7 +799,9 @@ def duplicate_template(key: str, request: Request, language: str = "ru"):
             if language not in LANGUAGES:
                 fail(422, "invalid_document_properties")
             body = Document(title=system["titles"][language], category=system["category"], mode=system["mode"],
-                            language=language, body=system["bodies"][language])
+                            language=language, body=system["bodies"][language],
+                            layout=studio.reference_layout(language, organization.profile(c,user["org"],user["name"]).logo)
+                            if key == "imax-reference" else None)
         else:
             row = scoped(c, "templates", key, user["org"])
             body = Document.model_validate_json(row["payload"])

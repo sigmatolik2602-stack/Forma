@@ -1,6 +1,7 @@
 import io
+from pathlib import Path
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fpdf.enums import MethodReturnValue, XPos, YPos
 from pydantic import BaseModel, Field, model_validator
@@ -8,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 class Element(BaseModel):
     id: UUID
-    kind: Literal["text", "frame", "line", "signature", "qr", "image", "table"] = "text"
+    kind: Literal["text", "frame", "line", "signature", "qr", "image", "table", "logo"] = "text"
     text: str = Field(default="", max_length=4000)
     x: float = Field(ge=0, le=600)
     y: float = Field(ge=0, le=600)
@@ -17,6 +18,8 @@ class Element(BaseModel):
     size: float = Field(default=14, ge=6, le=96)
     align: Literal["L", "C", "R"] = "L"
     asset_id: UUID | None = None
+    slot: Literal["logo","background"] | None = None
+    bold: bool = False
     cells: list[list[Annotated[str, Field(max_length=800)]]] | None = Field(default=None, max_length=15)
     header: bool = False
 
@@ -41,6 +44,7 @@ class Element(BaseModel):
 
 
 class Page(BaseModel):
+    background: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$")
     width: float = Field(default=297, ge=50, le=600)
     height: float = Field(default=210, ge=50, le=600)
     elements: list[Element] = Field(default_factory=list, max_length=60)
@@ -83,9 +87,15 @@ def render(canvas, output, qr=None, images=None):
 
 
 def render_page(page, output, qr, images):
+    output.set_fill_color(*rgb(page.background))
+    output.rect(0, 0, page.width, page.height, style="F")
     for element in page.elements:
-        color = tuple(int(element.color[index:index + 2], 16) for index in (1, 3, 5))
+        color = rgb(element.color)
         output.set_draw_color(*color)
+        if element.kind == "logo":
+            output.image(Path(__file__).resolve().parents[1] / "frontend/imax-logo.png",
+                         x=element.x, y=element.y, w=element.width, h=element.height, keep_aspect_ratio=True)
+            continue
         if element.kind == "image":
             if images is not None:
                 data = images[str(element.asset_id)]
@@ -108,7 +118,7 @@ def render_page(page, output, qr, images):
                 output.image(qr, x=element.x, y=element.y, w=side, h=side)
             continue
         output.set_text_color(*color)
-        output.set_font("Forma", size=element.size)
+        output.set_font("Forma", style="B" if element.bold and "formaB" in output.fonts else "", size=element.size)
         output.set_xy(element.x, element.y)
         line_height = element.size * 0.45
         lines = output.multi_cell(element.width, line_height, element.text, dry_run=True,
@@ -125,7 +135,7 @@ def render_table(element, output, color):
     line_height = element.size * 0.45
     if width < 4 or height < 2:
         raise LayoutOverflow(str(element.id))
-    output.set_font("Forma", size=element.size)
+    output.set_font("Forma", style="B" if element.bold and "formaB" in output.fonts else "", size=element.size)
     output.set_text_color(*color)
     for row_index, row in enumerate(element.cells):
         for col_index, text in enumerate(row):
@@ -144,3 +154,39 @@ def render_table(element, output, color):
                 raise LayoutOverflow(str(element.id))
             output.multi_cell(width - 2, line_height, text, align=element.align,
                               new_x=XPos.LEFT, new_y=YPos.NEXT)
+
+
+def rgb(value):
+    return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+
+
+REFERENCE = {
+    "ru": ("Справка", "о прохождении производственной практики", "Настоящая справка выдана", "ФИО получателя", "Укажите период практики, должность и выполненные задачи.\n\nСправка выдана для предъявления по месту требования.", "Руководитель", "Подпись руководителя", "МЕСТО ВЫДАЧИ"),
+    "en": ("Certificate", "of practical training", "This certificate is issued to", "Recipient’s full name", "Enter the training dates, position and responsibilities.\n\nIssued for presentation upon request.", "Director", "Director’s signature", "PLACE OF ISSUE"),
+    "uz": ("Ma’lumotnoma", "ishlab chiqarish amaliyoti haqida", "Ushbu ma’lumotnoma berildi", "Qabul qiluvchining F.I.Sh.", "Amaliyot muddati, lavozimi va bajarilgan vazifalarni yozing.\n\nSo‘ralgan joyga taqdim etish uchun berildi.", "Rahbar", "Rahbar imzosi", "BERILGAN JOY"),
+}
+
+
+def reference_layout(language, logo=None):
+    title, subtitle, issued, recipient, details, director, signature, place = REFERENCE[language]
+
+    def item(kind, x, y, width, height, **options):
+        return Element(id=uuid4(), kind=kind, x=x, y=y, width=width, height=height, **options)
+
+    return Canvas(width=210, height=297, elements=[
+        item("frame", 15, 8, 180, 281),
+        item("image" if logo else "logo", 21, 18, 68, 17,
+             slot="logo", asset_id=logo, size=25, bold=True),
+        item("text", 135, 21, 54, 12, text="№ {{document.number}}\n{{document.date}}", size=8, align="R"),
+        item("line", 21, 37, 168, 2, color="#bbbbbb"),
+        item("text", 21, 47, 168, 14, text=title.upper(), size=24, align="C", bold=True),
+        item("text", 21, 62, 168, 11, text=subtitle, size=12, align="C"),
+        item("text", 21, 77, 168, 10, text=issued, size=11),
+        item("text", 21, 89, 168, 15, text=recipient, size=14, bold=True),
+        item("text", 21, 107, 168, 105, text=details, size=11),
+        item("line", 21, 215, 168, 1, color="#bbbbbb"),
+        item("text", 21, 222, 90, 14, text=director, size=11, bold=True),
+        item("signature", 122, 228, 66, 9, text=signature, size=8),
+        item("line", 21, 265, 168, 2, color="#bbbbbb"),
+        item("text", 21, 271, 168, 12, text=place + "\nНукус · Узбекистан", align="C", size=8),
+    ])
