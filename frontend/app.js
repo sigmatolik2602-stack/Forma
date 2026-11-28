@@ -1,0 +1,917 @@
+const words = {
+  ru: {
+    home:'Главная', documents:'Документы', people:'База людей', templates:'Шаблоны', archive:'Архив',
+    license:'Подписка', settings:'Настройки', create:'Создать', welcome:'Добро пожаловать',
+    description:'Рабочее пространство для ваших документов и команд.', monthly:'Создано за месяц',
+    recent:'Последние документы', quick:'Быстрые действия', all:'Все документы', empty:'Пока здесь ничего нет',
+    contract:'Договор', certificate:'Сертификат', order:'Приказ', reference:'Справка', invoice:'Счёт', other:'Другой документ',
+    search:'Поиск', name:'ФИО', group:'Группа', email:'Электронная почта', add:'Добавить', import:'Импорт CSV / XLSX',
+    login:'Войти', logout:'Выйти', password:'Пароль', title:'Название', language:'Язык', mode:'Формат',
+    flow:'Потоковый', canvas:'Альбомный', body:'Содержимое', person:'Получатель', none:'Без получателя',
+    save:'Сохранить', issue:'Выпустить', revoke:'Отозвать', pdf:'Скачать PDF', versions:'История версий',
+    version:'Версия', confirmIssue:'Выпустить документ этой версии?', confirmRevoke:'Отозвать этот документ?',
+    preview:'Предпросмотр', draft:'Черновик', issued:'Выпущен', revoked:'Отозван', status:'Статус', expires:'Доступ до',
+    active:'Активна', expired:'Истекла', suspended:'Приостановлена', light:'Светлая', dark:'Тёмная', system:'Системная',
+    theme:'Тема', loading:'Загрузка…', retry:'Повторить', error:'Не удалось выполнить запрос', saved:'Сохранено',
+    cancel:'Отмена', importHelp:'Поместите заголовки в первую строку и сопоставьте нужные столбцы.',
+    importReady:'Готово к импорту', errors:'Ошибки', imported:'Импортировано', back:'Назад', next:'Далее',
+    workspace:'Рабочее пространство', menu:'Меню', close:'Закрыть', unsaved:'Есть несохранённые изменения. Продолжить?',
+    restore:'Восстановить в редакторе', bad_credentials:'Проверьте адрес и пароль.',
+    license_inactive:'Лицензия приостановлена или истекла.', permission_denied:'Недостаточно прав.',
+    unfilled_variable:'Заполните переменные перед выпуском.', layout_overflow:'Увеличьте текстовое поле или уменьшите кегль.', version_conflict_or_locked:'Версия изменилась или документ заблокирован.',
+    missing_full_name_column:'Столбец full_name отсутствует.', invalid_file:'Не удалось прочитать файл.'
+  },
+  en: {
+    home:'Home', documents:'Documents', people:'People', templates:'Templates', archive:'Archive',
+    license:'Subscription', settings:'Settings', create:'Create', welcome:'Welcome',
+    description:'A workspace for your documents and teams.', monthly:'Created this month', recent:'Recent documents',
+    quick:'Quick actions', all:'All documents', empty:'Nothing here yet', contract:'Contract', certificate:'Certificate',
+    order:'Order', reference:'Reference', invoice:'Invoice', other:'Other document', search:'Search', name:'Full name',
+    group:'Group', email:'Email', add:'Add', import:'Import CSV / XLSX', login:'Sign in', logout:'Sign out',
+    password:'Password', title:'Title', language:'Language', mode:'Format', flow:'Flow', canvas:'Landscape',
+    body:'Content', person:'Recipient', none:'No recipient', save:'Save', issue:'Issue', revoke:'Revoke', pdf:'Download PDF',
+    versions:'Version history', version:'Version', confirmIssue:'Issue this document version?', confirmRevoke:'Revoke this document?',
+    preview:'Preview', draft:'Draft', issued:'Issued', revoked:'Revoked', status:'Status', expires:'Access until', active:'Active',
+    expired:'Expired', suspended:'Suspended', light:'Light', dark:'Dark', system:'System', theme:'Theme', loading:'Loading…',
+    retry:'Retry', error:'The request failed', saved:'Saved', cancel:'Cancel', importHelp:'Put headers in the first row and map the columns you need.',
+    importReady:'Ready to import', errors:'Errors', imported:'Imported', back:'Back', next:'Next', workspace:'Workspace',
+    menu:'Menu', close:'Close', unsaved:'Discard your unsaved changes?', restore:'Restore in editor',
+    bad_credentials:'Check your email and password.', license_inactive:'Your license has expired or is suspended.',
+    permission_denied:'Permission denied.', unfilled_variable:'Fill the variables before issuance.',
+    layout_overflow:'Enlarge the text box or reduce the font size.', version_conflict_or_locked:'The version changed or the document is locked.', missing_full_name_column:'The full_name column is missing.',
+    invalid_file:'The file could not be read.'
+  },
+  uz: {
+    home:'Bosh sahifa', documents:'Hujjatlar', people:'Odamlar', templates:'Andozalar', archive:'Arxiv',
+    license:'Obuna', settings:'Sozlamalar', create:'Yaratish', welcome:'Xush kelibsiz',
+    description:'Hujjatlaringiz va jamoangiz uchun ish maydoni.', monthly:'Shu oyda yaratilgan', recent:'So‘nggi hujjatlar',
+    quick:'Tezkor amallar', all:'Barcha hujjatlar', empty:'Hozircha bo‘sh', contract:'Shartnoma', certificate:'Sertifikat',
+    order:'Buyruq', reference:'Maʼlumotnoma', invoice:'Hisob', other:'Boshqa hujjat', search:'Qidirish', name:'To‘liq ism',
+    group:'Guruh', email:'Elektron pochta', add:'Qo‘shish', import:'CSV / XLSX importi', login:'Kirish', logout:'Chiqish',
+    password:'Parol', title:'Nomi', language:'Til', mode:'Format', flow:'Oqimli', canvas:'Albom', body:'Mazmun',
+    person:'Oluvchi', none:'Oluvchisiz', save:'Saqlash', issue:'Chiqarish', revoke:'Bekor qilish', pdf:'PDF yuklab olish',
+    versions:'Versiyalar tarixi', version:'Versiya', confirmIssue:'Hujjatning ushbu versiyasi chiqarilsinmi?',
+    confirmRevoke:'Hujjat bekor qilinsinmi?', preview:'Ko‘rib chiqish', draft:'Qoralama', issued:'Chiqarilgan', revoked:'Bekor qilingan',
+    status:'Holat', expires:'Amal qilish muddati', active:'Faol', expired:'Muddati tugagan', suspended:'To‘xtatilgan',
+    light:'Yorug‘', dark:'Qorong‘i', system:'Tizim', theme:'Mavzu', loading:'Yuklanmoqda…', retry:'Qayta urinish',
+    error:'So‘rov bajarilmadi', saved:'Saqlandi', cancel:'Bekor qilish',
+    importHelp:'Sarlavhalarni birinchi qatorga yozing va ustunlarni moslang.',
+    importReady:'Importga tayyor', errors:'Xatolar', imported:'Import qilindi', back:'Orqaga', next:'Keyingi', workspace:'Ish maydoni',
+    menu:'Menyu', close:'Yopish', unsaved:'Saqlanmagan o‘zgarishlar bor. Davom etasizmi?', restore:'Muharrirda tiklash',
+    bad_credentials:'Pochta manzili va parolni tekshiring.', license_inactive:'Litsenziya tugagan yoki to‘xtatilgan.',
+    permission_denied:'Ruxsat yetarli emas.', unfilled_variable:'Hujjatni chiqarishdan oldin o‘zgaruvchilarni to‘ldiring.',
+    layout_overflow:'Matn maydonini kengaytiring yoki shriftni kichraytiring.', version_conflict_or_locked:'Versiya o‘zgargan yoki hujjat qulflangan.',
+    missing_full_name_column:'full_name ustuni topilmadi.', invalid_file:'Faylni o‘qib bo‘lmadi.'
+  }
+};
+
+const workflowWords = {
+  ru:{nvidiaSettings:'Подключение NVIDIA', aiProvider:'Модель для команды', aiConnected:'Подключено', aiMissing:'Нужен ключ API выбранного провайдера.', ai_key_or_model_rejected:'Провайдер отклонил ключ или модель.', geminiSettings:'Подключение Gemini', geminiKey:'Ключ Gemini API', geminiModel:'Модель', geminiReady:'Gemini подключён', geminiMissing:'Для команд нужен ключ Gemini API.', gemini_key_or_model_rejected:'Gemini отклонил ключ или модель.', ai_credentials_unavailable:'Не удалось получить сохранённый ключ Gemini.', exportFolder:'Папка сохранения', chooseFolder:'Выбрать папку', resetFolder:'Сбросить папку', browserDownloads:'Используется папка загрузок браузера.', folder_permission:'Разрешите запись в папку сохранения.', find_documents:'Найденные документы', find_people:'Найденные люди', add_person:'Добавить человека', export:'Сохранить файл', needsExact:'Укажите точное название или номер документа.', commandSaved:'Действие выполнено', illustration:'AI-иллюстрация', decorative_image_required:'Опишите декоративную иллюстрацию без подписи или печати.', preserveLayout:'Сохранить вёрстку', importText:'Извлечь редактируемый текст', layoutNotice:'Страницы сохраняются как фон. Поверх них можно добавлять таблицы, текст и QR.', layout_import_failed:'Не удалось восстановить вёрстку файла.', layout_converter_unavailable:'Конвертер DOCX недоступен.', pages:'Страницы', free:'Бесплатный доступ', editPerson:'Открыть карточку', sorting:'Сортировка', newest:'Сначала новые', byName:'По имени', byGroup:'По группе', manageTemplate:'Открыть шаблон', duplicate:'Дублировать', approveTemplate:'Утвердить шаблон', approved:'Утверждён', trial:'Пробная', grace:'Льготный период', archived:'Архивирована', organization:'Организация', director:'Руководитель', address:'Адрес', contacts:'Контакты', prefix:'Префикс номера', logo:'Логотип', users:'Пользователи', role:'Роль', owner:'Владелец', adminRole:'Администратор', editor:'Редактор', approver:'Согласующий', viewer:'Наблюдатель', revokeSessions:'Завершить сеансы', batchGroups:'Группы, по одной на строку', batchOverrides:'Даты по группам (Группа=ГГГГ-ММ-ДД)', batchDate:'Общая дата документа', batchAmount:'Сумма договора', resumeBatch:'Возобновить', formatText:'Форматирование', heading1:'Заголовок', heading2:'Подзаголовок', bullets:'Список', quote:'Цитата', pageBreak:'Разрыв страницы', design:'Варианты дизайна', variation:'Вариант', favorites:'Избранные шаблоны', favorite:'В избранное', unfavorite:'Убрать из избранного', filter:'Применить', category:'Категория', sheet:'Лист', importSkip:'Пропускать дубликаты', downloadErrors:'Скачать ошибки', aiHistory:'История AI', aiEdit:'Доработать через AI', aiContext:'Текст черновика будет передан настроенному AI-провайдеру.', telegramLink:'Привязать Telegram', telegramUnlink:'Отвязать Telegram', telegramOpen:'Открыть Telegram', automation:'Автоматизация', ruleTest:'Проверить правило', enable:'Включить', disable:'Выключить', runs:'Журнал запусков', onPerson:'При добавлении человека подготовить черновик из шаблона', allGroups:'Все группы', admin:'Панель владельца', docx:'Скачать DOCX', importDocx:'Импорт DOCX / HTML / PDF', docxNotice:'Будет импортирован текст. Макет и изображения не переносятся.', ai:'Forma AI', saveTemplate:'В шаблоны', batch:'Массовый выпуск', batches:'Партии', message:'Команда', send:'Подготовить', confirm:'Подтвердить',
+      ai_unavailable:'Gemini недоступен. Можно продолжить в ручном редакторе.', empty_group:'В этой группе нет людей.',
+      group_required:'Укажите группу.', queued:'В очереди', completed:'Завершена', cancelled:'Отменена', blocked:'Заблокирована',
+      pending:'Ожидают', zip:'Скачать ZIP', refresh:'Обновить'},
+  en:{nvidiaSettings:'NVIDIA connection', aiProvider:'Model for this command', aiConnected:'Connected', aiMissing:'The selected provider needs an API key.', ai_key_or_model_rejected:'The provider rejected the key or model.', geminiSettings:'Gemini connection', geminiKey:'Gemini API key', geminiModel:'Model', geminiReady:'Gemini is connected', geminiMissing:'Gemini API key required to run commands.', gemini_key_or_model_rejected:'Gemini rejected the key or model.', ai_credentials_unavailable:'The saved Gemini key is unavailable.', exportFolder:'Save folder', chooseFolder:'Choose folder', resetFolder:'Clear folder', browserDownloads:'Files use the browser download folder.', folder_permission:'Allow write access to the save folder.', find_documents:'Matching documents', find_people:'Matching people', add_person:'Add person', export:'Save file', needsExact:'Provide the exact title or document number.', commandSaved:'Action completed', illustration:'AI illustration', decorative_image_required:'Describe a decorative image without a signature or seal.', preserveLayout:'Preserve page layout', importText:'Extract editable text', layoutNotice:'Imported pages become backgrounds. Add editable tables, text and QR codes over them.', layout_import_failed:'The page layout could not be imported.', layout_converter_unavailable:'DOCX converter unavailable.', pages:'Pages', free:'Free access', editPerson:'Open profile', sorting:'Sort', newest:'Newest first', byName:'By name', byGroup:'By group', manageTemplate:'Open template', duplicate:'Duplicate', approveTemplate:'Approve template', approved:'Approved', trial:'Trial', grace:'Grace period', archived:'Archived', organization:'Organization', director:'Director', address:'Address', contacts:'Contacts', prefix:'Number prefix', logo:'Logo', users:'Users', role:'Role', owner:'Owner', adminRole:'Administrator', editor:'Editor', approver:'Approver', viewer:'Viewer', revokeSessions:'Sign out sessions', batchGroups:'Groups, one per line', batchOverrides:'Group dates (Group=YYYY-MM-DD)', batchDate:'Default document date', batchAmount:'Contract amount', resumeBatch:'Resume', formatText:'Formatting', heading1:'Heading', heading2:'Subheading', bullets:'List', quote:'Quote', pageBreak:'Page break', design:'Design variants', variation:'Variant', favorites:'Favorite templates', favorite:'Add to favorites', unfavorite:'Remove from favorites', filter:'Apply', category:'Category', sheet:'Sheet', importSkip:'Skip duplicates', downloadErrors:'Download errors', aiHistory:'AI history', aiEdit:'Revise with AI', aiContext:'The draft text will be sent to the configured AI provider.', telegramLink:'Link Telegram', telegramUnlink:'Unlink Telegram', telegramOpen:'Open Telegram', automation:'Automation', ruleTest:'Test rule', enable:'Enable', disable:'Disable', runs:'Run history', onPerson:'Create a draft from a template when a person is added', allGroups:'All groups', admin:'Platform administration', docx:'Download DOCX', importDocx:'Import DOCX / HTML / PDF', docxNotice:'Imports text. Layout and images are omitted.', ai:'Forma AI', saveTemplate:'Save as template', batch:'Batch issuance', batches:'Batches', message:'Prompt', send:'Prepare', confirm:'Confirm',
+      ai_unavailable:'Gemini is unavailable. You can continue in the manual editor.', empty_group:'This group is empty.',
+      group_required:'Enter a group.', queued:'Queued', completed:'Completed', cancelled:'Cancelled', blocked:'Blocked',
+      pending:'Pending', zip:'Download ZIP', refresh:'Refresh'},
+  uz:{nvidiaSettings:'NVIDIA ulanishi', aiProvider:'Buyruq modeli', aiConnected:'Ulangan', aiMissing:'Tanlangan provayder uchun API kaliti kerak.', ai_key_or_model_rejected:'Provayder kalit yoki modelni rad etdi.', geminiSettings:'Gemini ulanishi', geminiKey:'Gemini API kaliti', geminiModel:'Model', geminiReady:'Gemini ulangan', geminiMissing:'Buyruqlar uchun Gemini API kaliti kerak.', gemini_key_or_model_rejected:'Gemini kalit yoki modelni rad etdi.', ai_credentials_unavailable:'Gemini kalitini olishning iloji bo‘lmadi.', exportFolder:'Saqlash papkasi', chooseFolder:'Papkani tanlash', resetFolder:'Papkani tozalash', browserDownloads:'Fayllar brauzer yuklamalariga saqlanadi.', folder_permission:'Papkaga yozishga ruxsat bering.', find_documents:'Topilgan hujjatlar', find_people:'Topilgan odamlar', add_person:'Odam qo‘shish', export:'Faylni saqlash', needsExact:'Aniq nom yoki hujjat raqamini kiriting.', commandSaved:'Amal bajarildi', illustration:'AI rasmi', decorative_image_required:'Imzo yoki muhrsiz dekorativ rasmni tasvirlang.', preserveLayout:'Maketni saqlash', importText:'Tahrirlanadigan matnni olish', layoutNotice:'Sahifalar fon sifatida saqlanadi. Ustiga jadval, matn va QR qo‘shish mumkin.', layout_import_failed:'Hujjat maketini import qilib bo‘lmadi.', layout_converter_unavailable:'DOCX konverteri mavjud emas.', pages:'Sahifalar', free:'Bepul foydalanish', editPerson:'Kartani ochish', sorting:'Saralash', newest:'Yangilari avval', byName:'Ism bo‘yicha', byGroup:'Guruh bo‘yicha', manageTemplate:'Andozani ochish', duplicate:'Nusxalash', approveTemplate:'Andozani tasdiqlash', approved:'Tasdiqlangan', trial:'Sinov', grace:'Imtiyozli davr', archived:'Arxivlangan', organization:'Tashkilot', director:'Rahbar', address:'Manzil', contacts:'Aloqa', prefix:'Raqam prefiksi', logo:'Logotip', users:'Foydalanuvchilar', role:'Rol', owner:'Egasi', adminRole:'Administrator', editor:'Muharrir', approver:'Tasdiqlovchi', viewer:'Kuzatuvchi', revokeSessions:'Seanslarni tugatish', batchGroups:'Guruhlar, har qatorda bittadan', batchOverrides:'Guruh sanalari (Guruh=YYYY-MM-DD)', batchDate:'Hujjatning umumiy sanasi', batchAmount:'Shartnoma summasi', resumeBatch:'Davom ettirish', formatText:'Formatlash', heading1:'Sarlavha', heading2:'Kichik sarlavha', bullets:'Ro‘yxat', quote:'Iqtibos', pageBreak:'Sahifa uzilishi', design:'Dizayn variantlari', variation:'Variant', favorites:'Sevimli andozalar', favorite:'Sevimlilarga qo‘shish', unfavorite:'Sevimlilardan olib tashlash', filter:'Qo‘llash', category:'Toifa', sheet:'Varaq', importSkip:'Takrorlarni o‘tkazib yuborish', downloadErrors:'Xatolarni yuklab olish', aiHistory:'AI tarixi', aiEdit:'AI orqali tahrirlash', aiContext:'Qoralama matni sozlangan AI xizmatiga yuboriladi.', telegramLink:'Telegramni bog‘lash', telegramUnlink:'Telegramni uzish', telegramOpen:'Telegramni ochish', automation:'Avtomatlashtirish', ruleTest:'Qoidani tekshirish', enable:'Yoqish', disable:'O‘chirish', runs:'Ishga tushirish tarixi', onPerson:'Odam qo‘shilganda andozadan qoralama yaratish', allGroups:'Barcha guruhlar', admin:'Platforma boshqaruvi', docx:'DOCX yuklab olish', importDocx:'DOCX / HTML / PDF importi', docxNotice:'Matn import qilinadi. Maket va rasmlar saqlanmaydi.', ai:'Forma AI', saveTemplate:'Andoza sifatida saqlash', batch:'Ommaviy chiqarish', batches:'To‘plamlar', message:'Buyruq', send:'Tayyorlash', confirm:'Tasdiqlash',
+      ai_unavailable:'Gemini ishlamayapti. Qo‘lda davom etishingiz mumkin.', empty_group:'Bu guruh bo‘sh.',
+      group_required:'Guruhni kiriting.', queued:'Navbatda', completed:'Yakunlandi', cancelled:'Bekor qilindi', blocked:'Bloklandi',
+      pending:'Kutilmoqda', zip:'ZIP yuklab olish', refresh:'Yangilash'}
+};
+for (const language of Object.keys(words)) Object.assign(words[language], workflowWords[language]);
+
+const extraCategories = {
+  diploma:['Диплом','Diploma','Diplom'], directive:['Распоряжение','Directive','Farmoyish'],
+  decision:['Решение','Decision','Qaror'], minutes:['Протокол','Minutes','Bayonnoma'],
+  act:['Акт','Act','Dalolatnoma'], recommendation:['Рекомендация','Recommendation','Tavsiyanoma'],
+  letter:['Официальное письмо','Official letter','Rasmiy xat'], application:['Заявление','Application','Ariza'],
+  notification:['Уведомление','Notice','Bildirishnoma'], policy:['Положение','Policy','Nizom'],
+  instruction:['Инструкция','Instruction','Yo‘riqnoma'], power_of_attorney:['Доверенность','Power of attorney','Ishonchnoma'],
+  proposal:['Коммерческое предложение','Business proposal','Tijorat taklifi'], specification:['Техническое задание','Specification','Texnik topshiriq']
+};
+for (const [key, titles] of Object.entries(extraCategories)) {
+  ['ru','en','uz'].forEach((lang,index) => { words[lang][key] = titles[index]; });
+}
+
+const icons = {
+  home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  documents:'M6 2h8l4 4v16H6z M14 2v5h5 M9 12h6 M9 16h6',
+  people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-4 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 3a4 4 0 0 1 0 8',
+  templates:'M3 3h18v18H3z M3 9h18 M9 9v12',
+  archive:'M3 4h18v5H3z M5 9v11h14V9 M10 13h4',
+  license:'M3 5h18v14H3z M3 10h18 M7 15h4',
+  settings:'M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2 M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  create:'M12 5v14 M5 12h14', arrow:'M5 12h14 M13 6l6 6-6 6', menu:'M4 6h16 M4 12h16 M4 18h16',
+  search:'M21 21l-4.5-4.5 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  certificate:'M3 4h18v14H3z M7 8h10 M7 12h5 M14 18l2 3 2-3', monthly:'M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18'
+};
+
+const root = document.querySelector('#root');
+let autosaveTimer;
+let editSequence = 0;
+let saveRequest = null;
+const state = {lang: localStorage.getItem('forma-lang') || 'ru', route:'home', user:null, dirty:false, offset:0};
+const tr = (key) => words[state.lang]?.[key] ?? words.ru[key] ?? key;
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const svg = (key) => `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key] ?? icons.documents}"/></svg>`;
+const button = (key, action, className = '') => `<button type="button" class="${className}" data-action="${action}">${escape(tr(key))}</button>`;
+const options = (list, selected, label = tr) => list.map((key) => `<option value="${escape(key)}" ${key === selected ? 'selected' : ''}>${escape(label(key))}</option>`).join('');
+const languageNames = {ru:'Русский',uz:'O‘zbekcha',en:'English'};
+const categories = ['contract','certificate','order','reference','invoice','other'];
+const allCategories = [...categories,...Object.keys(extraCategories)];
+const editable = () => ['owner','admin','editor'].includes(state.user.role) && ['active','trial','grace','free'].includes(state.user.license);
+const issuable = () => ['owner','admin','approver'].includes(state.user.role) && ['active','trial','grace','free'].includes(state.user.license);
+const number = (value) => new Intl.NumberFormat(state.lang).format(value);
+
+async function api(path, method = 'GET', body) {
+  const file = body instanceof File;
+  const response = await fetch('/api/v1' + path, {method, body: file ? body : JSON.stringify(body),
+    headers: body && !file ? {'Content-Type':'application/json'} : {}});
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const error = new Error(payload.code ?? payload.detail ?? 'error');
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+function notice(error) {
+  const el = document.querySelector('#notice');
+  if (!el) return;
+  el.textContent = words[state.lang]?.[error.message] ?? tr('error');
+  el.hidden = false;
+}
+
+function theme(value) {
+  localStorage.setItem('forma-theme', value);
+  document.documentElement.dataset.theme = value;
+}
+
+function shell() {
+  document.documentElement.lang = state.lang;
+  if (!state.user) {
+    root.innerHTML = `<main class="auth"><div class="brand">Forma<span>.</span></div><h1>${tr('login')}</h1>
+      <p class="muted">${tr('description')}</p><form id="login">
+      <label>${tr('email')}<input required name="email" type="email" autocomplete="username"></label>
+      <label>${tr('password')}<input required name="password" type="password" autocomplete="current-password"></label>
+      <button class="primary">${tr('login')}</button></form><div id="notice" class="notice" role="alert" hidden></div>
+      <label>${tr('language')}<select id="ui-language">${options(Object.keys(languageNames), state.lang, (key) => languageNames[key])}</select></label></main>`;
+    return;
+  }
+  const nav = (key) => `<button class="nav-item ${state.route === key ? 'active' : ''}" data-action="route:${key}"
+    ${state.route === key ? 'aria-current="page"' : ''}>${svg(key)}<span>${tr(key)}</span></button>`;
+  root.innerHTML = `<div class="layout">
+    <aside id="sidebar"><div class="brand">Forma<span>.</span></div>
+      <div class="organization"><div class="org-mark">${state.logo ? `<img src="/api/v1/assets/${escape(state.logo)}" alt="">` : escape(state.user.name.slice(0, 1).toUpperCase())}</div>
+      <div><strong>${escape(state.user.name)}</strong><small>${tr('workspace')}</small></div></div>
+      <nav>${['home', ...(editable() ? ['ai'] : []), 'documents','templates','people','archive','batches','automation'].map(nav).join('')}</nav>
+      <nav class="bottom-nav">${['organization','license','settings'].map(nav).join('')}${state.user.platform_admin ? `<a class="nav-item admin-link" href="/admin.html">${svg('settings')}<span>${tr('admin')}</span></a>` : ''}</nav></aside>
+    <div class="content"><header><button class="icon-button menu" data-action="menu" aria-label="${tr('menu')}">${svg('menu')}</button>
+      <form id="global-search">${svg('search')}<input name="q" type="search" aria-label="${tr('search')}" placeholder="${tr('search')}" value="${escape(state.q ?? '')}"></form>
+      <button type="button" class="profile" data-action="route:settings" title="${escape(state.user.email)}">${escape(state.user.email.slice(0, 2).toUpperCase())}</button>
+    </header><main class="workspace"><div id="notice" class="notice" role="alert" hidden></div><div id="page" aria-live="polite"></div></main></div>
+  </div>`;
+}
+
+function heading(title, actions = '', description = '') {
+  return `<div class="heading"><div><h1>${escape(title)}</h1>${description ? `<p class="muted">${escape(description)}</p>` : ''}</div><div class="actions">${actions}</div></div>`;
+}
+
+function documentList(rows) {
+  if (!rows.length) return `<div class="empty">${tr('empty')}</div>`;
+  return `<div class="rows">${rows.map((doc) => `<button class="document-row" data-action="open:${doc.id}">
+    <span class="tile-icon">${svg(doc.category)}</span><span class="row-title"><strong>${escape(doc.title)}</strong><small>${escape(doc.number ?? tr(doc.category))}</small></span>
+    <span class="status ${doc.status}">${tr(doc.status)}</span>${svg('arrow')}</button>`).join('')}</div>`;
+}
+
+function flowEditor(body, formatted, locked) {
+  const toolbar = !locked ? `<div class="flow-toolbar actions">
+    ${['heading1','heading2','bullets','quote','pageBreak'].map((key) => button(key,'format:'+key)).join('')}
+    <label class="flow-format"><input name="formatted" type="checkbox" ${formatted ? 'checked' : ''}>${tr('formatText')}</label></div>` :
+    `<input type="hidden" name="formatted" value="${formatted ? 'on' : ''}">`;
+  return toolbar + `<label class="paper">${tr('body')}<textarea name="body" maxlength="30000" ${locked ? 'disabled' : ''}>${escape(body)}</textarea></label>`;
+}
+
+function templateGrid(templates) {
+  if (!templates.length) return `<div class="empty">${tr('empty')}</div>`;
+  return `<div class="template-grid">${templates.map((template) => `
+    <article class="card"><div class="template-sheet ${template.mode}"><span></span><strong>${escape(template.titles[state.lang])}</strong><span></span></div>
+    <div class="template-meta"><div><strong>${escape(template.titles[state.lang])}</strong><small>${tr(template.category)}</small></div>
+    <div class="actions">${button(template.favorite ? 'unfavorite' : 'favorite',(template.favorite ? 'unfavorite:' : 'favorite:') + template.id)}
+    ${template.version ? button('manageTemplate','manage-template:' + template.id) : ''}
+    ${editable() ? button('duplicate','duplicate-template:' + template.id) + button('create','template:' + template.id) : ''}</div></div></article>`).join('')}</div>`;
+}
+
+function pagination(length) {
+  return `<div class="actions">${state.offset > 0 ? button('back','prev') : ''}${length === 50 ? button('next','next') : ''}</div>`;
+}
+
+async function render() {
+  shell();
+  if (!state.user) return;
+  const page = document.querySelector('#page');
+  page.textContent = tr('loading');
+  try {
+    if (state.route === 'home') {
+      const data = await api('/dashboard');
+      state.templates = data.favorites;
+      page.innerHTML = heading(tr('welcome'), editable() ? button('ai','route:ai') + button('create','new:other','primary') : '', tr('description')) +
+        `<div class="stats">${['documents','people','templates','monthly'].map((key) => `<div class="card stat">
+          <div class="stat-label">${svg(key)}${tr(key)}</div><strong>${number(data[key])}</strong></div>`).join('')}</div>
+          ${editable() ? `<section><h2>${tr('quick')}</h2><div class="quick">${categories.map((key) => `<button class="card quick-item" data-action="new:${key}"><span class="tile-icon">${svg(key)}</span>${tr(key)}${svg('arrow')}</button>`).join('')}</div></section>` : ''}
+          <section><div class="section-title"><h2>${tr('recent')}</h2>${button('all','route:documents')}</div>${documentList(data.recent)}</section>
+          ${data.favorites.length ? `<section><h2>${tr('favorites')}</h2>${templateGrid(data.favorites)}</section>` : ''}`;
+    } else if (['documents','archive'].includes(state.route)) {
+      const rows = await api(`/documents?q=${encodeURIComponent(state.q ?? '')}&offset=${state.offset}${state.route === 'archive' ? '&archive=true' : ''}`);
+      state.docs = rows;
+      page.innerHTML = heading(tr(state.route), editable() ? button('create','new:other','primary') : '') + documentList(rows) + pagination(rows.length);
+    } else if (state.route === 'people') {
+      const filter = state.peopleFilter ?? {};
+      const rows = await api('/people?' + new URLSearchParams({...filter,offset:state.offset}));
+      page.innerHTML = heading(tr('people'), editable() ? button('import','import') + button('add','person','primary') : '') +
+        `<form id="people-search" class="actions template-filter">
+          <label>${tr('search')}<input name="q" type="search" value="${escape(filter.q)}"></label>
+          <label>${tr('group')}<input name="group" value="${escape(filter.group)}"></label>
+          <label>${tr('category')}<input name="category" value="${escape(filter.category)}"></label>
+          <label>${tr('sorting')}<select name="order">${options(['recent','name','group'],filter.order ?? 'recent',key => tr({recent:'newest',name:'byName',group:'byGroup'}[key]))}</select></label>
+          <button>${tr('filter')}</button></form>` +
+        (rows.length ? `<div class="table-wrap"><table><thead><tr><th>${tr('name')}</th><th>${tr('group')}</th><th>${tr('email')}</th><th>${tr('category')}</th><th></th></tr></thead>
+        <tbody>${rows.map((row) => `<tr><td>${escape(row.full_name)}</td><td>${escape(row.group_name)}</td><td>${escape(row.email)}</td><td>${escape(row.category)}</td>
+        <td>${button('editPerson','edit-person:'+row.id)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${tr('empty')}</div>`) + pagination(rows.length);
+    } else if (state.route === 'templates') {
+      state.templates = await api('/templates');
+      const filter = state.templateFilter ?? {};
+      const visible = state.templates.filter((template) =>
+        template.titles[state.lang].toLocaleLowerCase(state.lang).includes((filter.q ?? '').toLocaleLowerCase(state.lang)) &&
+        (!filter.category || filter.category === template.category) && (!filter.mode || filter.mode === template.mode) &&
+        (!filter.language || !template.language || filter.language === template.language));
+      page.innerHTML = heading(tr('templates'), editable() ? button('importDocx','import-docx') : '') +
+        `<form id="template-filter" class="actions template-filter">
+          <label>${tr('search')}<input name="q" type="search" value="${escape(filter.q)}"></label>
+          <label>${tr('category')}<select name="category"><option value="">—</option>${options(allCategories,filter.category)}</select></label>
+          <label>${tr('mode')}<select name="mode"><option value="">—</option>${options(['flow','canvas'],filter.mode)}</select></label>
+          <label>${tr('language')}<select name="language"><option value="">—</option>${options(Object.keys(languageNames),filter.language,key => languageNames[key])}</select></label>
+          <button>${tr('filter')}</button></form>` + templateGrid(visible);
+    } else if (state.route === 'editor') {
+      const doc = state.doc;
+      const people = doc.template ? [] : await api('/people?limit=100');
+      if (doc.person_id && !people.some((person) => person.id === doc.person_id)) people.push(await api('/people/' + doc.person_id));
+      const locked = !editable() || doc.status !== 'draft';
+      const disabled = locked ? 'disabled' : '';
+      const fields = [`<label>${tr('title')}<input required maxlength="180" name="title" value="${escape(doc.title)}" ${disabled}></label>`,
+        `<label>${tr('category')}<select name="category" ${disabled}>${options(allCategories,doc.category)}</select></label>`,
+        `<label>${tr('language')}<select name="language" ${disabled}>${options(Object.keys(languageNames), doc.language, (key) => languageNames[key])}</select></label>`,
+        `<label>${tr('mode')}<select name="mode" ${disabled}>${options(['flow','canvas'], doc.mode)}</select></label>`,
+        doc.template ? '' : `<label>${tr('person')}<select name="person_id" ${disabled}><option value="">${tr('none')}</option>${options(people.map((person) => person.id), doc.person_id, (id) => people.find((person) => person.id === id).full_name)}</select></label>`];
+      page.innerHTML = heading(doc.title || tr('create'), [
+        !doc.template && !locked && doc.id ? button('saveTemplate','save-template') : '',
+        !doc.template && !locked && !doc.template && doc.id && doc.mode === 'flow' ? button('aiEdit','ai-edit') : '',
+        !doc.template && !locked && doc.id && doc.mode === 'canvas' && doc.layout ? button('design','design') + button('illustration','illustration') : '',
+        doc.id ? (doc.template ? '' : `<a class="button" href="/api/v1/documents/${doc.id}/pdf">${tr('pdf')}</a>`) + button('versions','versions') : '',
+        doc.template && issuable() && doc.status === 'draft' ? button('approveTemplate','approve-template') : '',
+        !doc.template && doc.id && doc.mode === 'flow' ? `<a class="button" href="/api/v1/documents/${doc.id}/docx">${tr('docx')}</a>` : '',
+        !doc.template && issuable() && doc.id && doc.status === 'draft' ? button('issue','issue') : '',
+        !doc.template && issuable() && editable() && doc.id && doc.status === 'draft' ? button('batch','batch') : '',
+        issuable() && doc.status === 'issued' ? button('revoke','revoke') : '',
+        locked ? '' : `<button class="primary" form="document-form">${tr('save')}</button>`
+      ].join('')) + `<form id="document-form" class="editor"><div class="card editor-settings">${fields.join('')}
+        <span id="editor-version" class="status ${doc.status}">${tr(doc.status)}${doc.version ? ' · ' + tr('version') + ' ' + doc.version : ''}</span></div>
+        <div class="paper-zone">${doc.mode === 'canvas' ? '<div id="studio"></div>' :
+          flowEditor(doc.rendered ?? doc.body, doc.formatted, locked)}</div></form><div id="history"></div>`;
+      state.canvas = doc.mode === 'canvas'
+        ? FormaStudio.mount(page.querySelector('#studio'), doc, state.lang, locked, markEdited, (file,format) => api('/assets?format='+format,'POST',file), notice)
+        : null;
+    } else if (state.route === 'ai') {
+      const [history,gemini] = await Promise.all([api('/ai/history'),api('/ai/settings')]);
+      const providers = gemini.providers;
+      const savedProvider = localStorage.getItem('forma-ai-provider');
+      const selected = providers[savedProvider] ? savedProvider : (providers.nvidia.configured && !providers.gemini.configured ? 'nvidia' : 'gemini');
+      const configure = gemini.can_configure ? button('geminiSettings','gemini-settings:gemini') + button('nvidiaSettings','gemini-settings:nvidia') : '';
+      state.gemini = gemini;
+      page.innerHTML = heading(tr('ai'),configure) + `<p class="muted" id="ai-connection-state">${tr(providers[selected].configured ? 'aiConnected' : 'aiMissing')}</p><form id="ai-form" class="card details">${state.aiTarget ? `<p>${escape(state.aiTarget.title)}</p>
+        <p class="muted">${tr('aiContext')}</p>` : ''}<label>${tr('message')}
+        <textarea name="message" rows="6" required maxlength="4000"></textarea></label><label>${tr('language')}
+        <select name="language">${options(Object.keys(languageNames), state.lang, (key) => languageNames[key])}</select></label>
+        <label>${tr('aiProvider')}<select name="provider" id="ai-provider">${options(['gemini','nvidia'],selected,key => {
+          const display = key === 'gemini' ? 'Gemini' : 'NVIDIA';
+          return providers[key].model ? display + ' · ' + providers[key].model : display;
+        })}</select></label>
+        <button class="primary" ${providers[selected].configured ? '' : 'disabled'}>${tr('send')}</button></form>
+        <section><h2>${tr('aiHistory')}</h2>${history.length ? `<div class="rows">${history.map((item) => `<div class="document-row">
+          <div class="row-title"><strong>${escape(item.title)}</strong><small>${escape(item.prompt)}</small></div>
+          ${item.document_id ? button('preview','open:'+item.document_id) : !item.expired && editable() ? button('preview','ai-history:'+item.id) : ''}
+          </div>`).join('')}</div>` : `<div class="empty">${tr('empty')}</div>`}</section>`;
+      state.aiHistory = history;
+    } else if (state.route === 'batches') {
+      const rows = await api('/batches?offset=' + state.offset);
+      page.innerHTML = heading(tr('batches'), button('refresh','retry')) + (rows.length ? `<div class="rows">${rows.map((row) =>
+        `<button class="document-row" data-action="batch-details:${row.id}"><span class="row-title">${escape(row.id)}</span>
+        <span class="status">${tr(row.status)}</span>${svg('arrow')}</button>`).join('')}</div>` : `<div class="empty">${tr('empty')}</div>`) + pagination(rows.length);
+    } else if (state.route === 'automation') {
+      const rules = await api('/automations');
+      page.innerHTML = heading(tr('automation'), editable() ? button('add','add-rule','primary') : '', tr('onPerson')) +
+        (rules.length ? `<div class="rows">${rules.map((rule) => `<div class="document-row"><div class="row-title"><strong>${escape(rule.name)}</strong>
+          <small>${escape(rule.group_name || tr('allGroups'))}</small></div><div class="actions">
+          ${editable() ? button('ruleTest','test-rule:'+rule.id) : ''}
+          ${editable() && rule.tested ? button(rule.enabled ? 'disable' : 'enable',(rule.enabled ? 'disable-rule:' : 'enable-rule:')+rule.id) : ''}
+          ${button('runs','rule-runs:'+rule.id)}</div></div>`).join('')}</div>` : `<div class="empty">${tr('empty')}</div>`);
+    } else if (state.route === 'organization') {
+      const data = await api('/organization');
+      const manager = ['owner','admin'].includes(state.user.role);
+      const manage = manager && editable();
+      const users = manager ? await api('/organization/users') : [];
+      state.orgProfile = data;
+      const roles = ['admin','editor','approver','viewer'];
+      const roleName = (role) => tr(role === 'admin' ? 'adminRole' : role);
+      page.innerHTML = heading(tr('organization')) + `<form class="card details" id="organization-form">
+        ${[['name','title',120],['director','director',150],['address','address',250],['contacts','contacts',200],['number_prefix','prefix',16]].map(([key,label,max]) =>
+          `<label>${tr(label)}<input name="${key}" value="${escape(data[key])}" maxlength="${max}" ${manage ? '' : 'disabled'} ${key === 'name' ? 'required' : ''}></label>`).join('')}
+        ${data.logo ? `<img class="organization-logo" src="/api/v1/assets/${escape(data.logo)}" alt="${tr('logo')}">` : ''}
+        ${manage ? `<label>${tr('logo')}<input name="logo" type="file" accept="image/png,image/jpeg"></label>
+        <button class="primary">${tr('save')}</button>` : ''}</form>
+        ${manager ? `<section><div class="section-title"><h2>${tr('users')}</h2>${manage ? button('add','org-add-user','primary') : ''}</div>
+        <div class="rows">${users.map((entry) => `<div class="document-row"><span class="row-title"><strong>${escape(entry.email)}</strong>
+          <small>${roleName(entry.role)}</small></span>
+          ${manage && state.user.role === 'owner' && entry.role !== 'owner' ? `<select class="role-picker" data-org-role="${entry.id}"
+            aria-label="${tr('role')} · ${escape(entry.email)}">${options(roles,entry.role,roleName)}</select>` : ''}
+          ${entry.role !== 'owner' && (entry.role !== 'admin' || state.user.role === 'owner') ? button('revokeSessions','org-revoke:'+entry.id) : ''}
+          </div>`).join('')}</div></section>` : ''}`;
+    } else if (state.route === 'license') {
+      const data = await api('/license');
+      page.innerHTML = heading(tr('license')) + `<dl class="card details"><dt>${tr('status')}</dt><dd>${tr(data.status)}</dd>
+        ${data.billing_enabled ? `<dt>${tr('expires')}</dt><dd>${escape(new Intl.DateTimeFormat(state.lang,{dateStyle:'long',timeZone:'Asia/Tashkent'}).format(new Date(data.status === 'grace' ? data.grace_until : data.expires_at)))}</dd>` : ''}</dl>`;
+    } else {
+      const telegram = await api('/telegram');
+      await FormaFiles.ready;
+      page.innerHTML = heading(tr('settings'), button('logout','logout')) + `<div class="card details"><p>${escape(state.user.email)}</p>
+        <label>${tr('theme')}<select id="ui-theme">${options(['system','light','dark'], localStorage.getItem('forma-theme') || 'system')}</select></label>
+        <label>${tr('language')}<select id="ui-language">${options(Object.keys(languageNames), state.lang, (key) => languageNames[key])}</select></label>
+        <h2>${tr('exportFolder')}</h2><p>${escape(FormaFiles.name() || tr('browserDownloads'))}</p>
+        ${FormaFiles.supported() ? button('chooseFolder','choose-folder') + (FormaFiles.name() ? button('resetFolder','clear-folder') : '') : ''}
+        ${telegram.configured ? button(telegram.linked ? 'telegramUnlink' : 'telegramLink',telegram.linked ? 'telegram-unlink' : 'telegram-link') : ''}</div>`;
+    }
+  } catch (error) {
+    if (page !== document.querySelector('#page')) return;
+    if (error.status === 401) state.user = null;
+    if (!state.user) return shell();
+    page.innerHTML = button('retry','retry');
+    notice(error);
+  }
+}
+
+function markEdited() {
+  state.dirty = true;
+  editSequence++;
+  clearTimeout(autosaveTimer);
+  if (!state.doc?.id || state.doc.status !== 'draft') return;
+  autosaveTimer = setTimeout(() => {
+    const form = document.querySelector('#document-form');
+    if (!form || state.route !== 'editor' || !state.dirty || !form.checkValidity()) return;
+    saveDocument(form, false).catch(notice);
+  }, 1800);
+}
+
+async function saveDocument(form, manual) {
+  clearTimeout(autosaveTimer);
+  if (saveRequest) await saveRequest;
+  if (!form.isConnected || (!manual && !state.dirty)) return;
+  const current = state.doc;
+  const fields = Object.fromEntries(new FormData(form));
+  const sequence = editSequence;
+  const payload = {...fields, person_id:fields.person_id || null, version:current.version,
+    body:fields.body ?? '', formatted:fields.formatted === 'on', layout:fields.mode === 'canvas' ? (state.canvas?.() ?? null) : null};
+  const pending = api((current.template ? '/templates' : '/documents') + (current.id ? '/' + current.id : ''),current.id ? 'PATCH' : 'POST',payload);
+  saveRequest = pending;
+  try {
+    const saved = await pending;
+    if (form.isConnected && state.doc === current) {
+      state.doc = current.template ? {...saved,template:true} : saved;
+      state.dirty = editSequence !== sequence;
+      if (!state.dirty && manual) await render();
+      const badge = document.querySelector('#editor-version');
+      if (badge) badge.textContent = tr(saved.status) + ' · ' + tr('version') + ' ' + saved.version;
+      const output = document.querySelector('#notice');
+      if (output) {
+        output.textContent = tr('saved');
+        output.hidden = false;
+      }
+    }
+  } finally {
+    if (saveRequest === pending) saveRequest = null;
+  }
+}
+
+function navigate(route) {
+  if (state.dirty && !confirm(tr('unsaved'))) return false;
+  clearTimeout(autosaveTimer);
+  state.dirty = false;
+  state.route = route;
+  state.offset = 0;
+  render();
+  return true;
+}
+
+function openNew(category, template) {
+  if (state.dirty && !confirm(tr('unsaved'))) return;
+  state.doc = {title:template?.titles[state.lang] ?? tr(category), category, language:template?.language ?? state.lang,
+    body:template?.bodies[state.lang] ?? '', layout:template?.layout ?? null, formatted:template?.formatted ?? false, mode:template?.mode ?? (category === 'certificate' ? 'canvas' : 'flow'), status:'draft'};
+  state.dirty = false;
+  navigate('editor');
+}
+
+function importMapping(active = 0) {
+  const sheets = state.importSheets;
+  const sheet = sheets[active];
+  const fields = {full_name:'name',group_name:'group',email:'email',category:'category'};
+  showDialog(tr('import'), `<form id="import-mapping">
+    ${sheets.length > 1 ? `<label>${tr('sheet')}<select name="sheet" id="import-sheet">
+      ${sheets.map((item,index) => `<option value="${index}" ${index === active ? 'selected' : ''}>${escape(item.name)}</option>`).join('')}</select></label>` : ''}
+    ${Object.entries(fields).map(([field,key]) => `<label>${tr(key)}<select name="${field}" ${field === 'full_name' ? 'required' : ''}>
+      <option value="">—</option>${sheet.columns.map((column,index) => column ? `<option value="${index}" ${column.toLowerCase().trim() === field ? 'selected' : ''}>${escape(column)}</option>` : '').join('')}
+      </select></label>`).join('')}
+    <p class="muted">${tr('importSkip')}</p><button class="primary">${tr('preview')}</button></form>`);
+  state.importActive = active;
+}
+
+function showAiPreview(plan) {
+  if (plan.action === 'batch') {
+    return showDialog(tr('batch'),`<p>${tr('people')} · ${number(plan.count)}</p>
+      <ul>${plan.sample.map(name => '<li>'+escape(name)+'</li>').join('')}</ul>
+      ${plan.missing ? `<p>${tr('unfilled_variable')} · ${number(plan.missing)}</p>` : button('confirm','launch-batch:'+plan.id,'primary')}`);
+  }
+  if (plan.action === 'clarify') return showDialog(tr('ai'),`<p>${escape(plan.message)}</p>`);
+  if (plan.results) {
+    const rows = plan.results.map(item => `<div class="document-row"><div class="row-title">
+      <strong>${escape(item.title)}</strong><small>${escape(item.detail)}</small></div>
+      ${button('preview',(plan.action === 'find_people' ? 'edit-person:' : 'open:')+item.id)}</div>`).join('');
+    return showDialog(tr(plan.action),(plan.needs_exact ? `<p>${tr('needsExact')}</p>` : '') + (rows || `<p>${tr('empty')}</p>`));
+  }
+  if (plan.action) return showDialog(tr(plan.action),`<p>${escape(plan.title)}</p>
+    ${plan.action === 'export' ? `<p>${escape(plan.format.toUpperCase())}</p>` : ''}
+    ${button('confirm','ai-confirm:'+plan.id,'primary')}`);
+  showDialog(tr('preview'), `<h3>${escape(plan.document.title)}</h3><pre>${escape(plan.document.body)}</pre>
+    ${button('confirm','ai-confirm:' + plan.id,'primary')}`);
+}
+
+function showDialog(title, content) {
+  document.querySelector('dialog')?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = `<div class="section-title"><h2>${escape(title)}</h2>${button('close','close')}</div>
+    <div class="dialog-notice notice" role="alert" hidden></div>${content}`;
+  root.append(dialog);
+  dialog.showModal();
+}
+
+root.addEventListener('click', async (event) => {
+  const download = event.target.closest('a[href^="/api/v1/"]');
+  if (download && /\/(pdf|docx|zip)(?:\?|$)/.test(download.getAttribute('href')) && FormaFiles.name()) {
+    event.preventDefault();
+    try {
+      const name = await FormaFiles.save(download.getAttribute('href'));
+      showDialog(tr('saved'),`<p>${escape(name)}</p>`);
+    } catch (error) { notice(error); }
+    return;
+  }
+  const control = event.target.closest('[data-action]');
+  if (!control || control.disabled) return;
+  const [action, key] = control.dataset.action.split(':');
+  control.disabled = true;
+  try {
+    if (action === 'format') {
+      const form = document.querySelector('#document-form');
+      const field = form.elements.body;
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+      const beginning = field.value.lastIndexOf('\n',Math.max(-1,start-1))+1;
+      const prefixes = {heading1:'# ',heading2:'## ',bullets:'- ',quote:'> '};
+      if (key === 'pageBreak') {
+        field.setRangeText('\n[[page]]\n',end,end,'end');
+      } else if (prefixes[key]) {
+        const selected = field.value.slice(beginning,end).split('\n');
+        const value = selected.map(line => prefixes[key] + line.replace(/^(?:#{1,2}|[- >]) /,'')).join('\n');
+        field.setRangeText(value,beginning,end,'end');
+      }
+      form.elements.formatted.checked = true;
+      markEdited();
+      field.focus();
+    }
+    if (action === 'route') { state.q = ''; state.aiTarget = null; navigate(key); }
+    if (action === 'menu') document.querySelector('#sidebar').classList.toggle('shown');
+    if (action === 'retry') render();
+    if (action === 'next' || action === 'prev') { state.offset += action === 'next' ? 50 : -50; render(); }
+    if (action === 'new') openNew(key);
+    if (action === 'favorite' || action === 'unfavorite') {
+      await api('/templates/'+key+'/favorite','PUT',{favorite:action === 'favorite'});
+      await render();
+    }
+    if (action === 'template') {
+      const template = state.templates.find((item) => item.id === key);
+      openNew(template.category, template);
+    }
+    if (action === 'open' || action === 'manage-template' || action === 'duplicate-template') {
+      if (state.dirty && !confirm(tr('unsaved'))) return;
+      const template = action !== 'open';
+      const id = action === 'duplicate-template'
+        ? (await api('/templates/'+key+'/duplicate?language='+state.lang,'POST')).id : key;
+      const loaded = await api((template ? '/templates/' : '/documents/') + id);
+      state.doc = template ? {...loaded,template:true} : loaded;
+      state.dirty = false;
+      navigate('editor');
+    }
+    if (action === 'org-add-user') {
+      const roles = state.user.role === 'owner' ? ['viewer','approver','editor','admin'] : ['viewer','approver','editor'];
+      showDialog(tr('users'), `<form id="organization-user">
+        <label>${tr('email')}<input name="email" type="email" required></label>
+        <label>${tr('password')}<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+        <label>${tr('role')}<select name="role">${options(roles,'viewer',role => tr(role === 'admin' ? 'adminRole' : role))}</select></label>
+        <button class="primary">${tr('add')}</button></form>`);
+    }
+    if (action === 'org-revoke' && confirm(tr('revokeSessions') + '?')) {
+      await api('/organization/users/'+key+'/revoke-sessions','POST');
+      await render();
+    }
+    if (action === 'telegram-link') {
+      const result = await api('/telegram/link','POST');
+      showDialog(tr('telegramLink'), `<a class="button" href="${escape(result.url)}" target="_blank" rel="noopener noreferrer">${tr('telegramOpen')}</a>`);
+    }
+    if (action === 'telegram-unlink') { await api('/telegram/link','DELETE'); await render(); }
+    if (action === 'logout') { await api('/auth/logout','POST'); state.user = null; state.route = 'home'; render(); }
+    if (action === 'close') control.closest('dialog').close();
+    if (action === 'person' || action === 'edit-person') {
+      const person = action === 'edit-person' ? await api('/people/'+key) : null;
+      const disabled = editable() ? '' : 'disabled';
+      state.personId = person?.id;
+      showDialog(person?.full_name ?? tr('add'), `<form id="person-form">
+        <label>${tr('name')}<input name="full_name" value="${escape(person?.full_name)}" required maxlength="250" ${disabled}></label>
+        <label>${tr('group')}<input name="group_name" value="${escape(person?.group_name)}" maxlength="120" ${disabled}></label>
+        <label>${tr('email')}<input name="email" value="${escape(person?.email)}" type="email" ${disabled}></label>
+        <label>${tr('category')}<input name="category" value="${escape(person?.category ?? 'student')}" maxlength="80" ${disabled}></label>
+        ${editable() ? `<button class="primary">${tr('save')}</button>` : ''}</form>`);
+    }
+    if (action === 'import') showDialog(tr('import'), `<form id="import-form"><p class="muted">${tr('importHelp')}</p>
+      <input type="file" name="file" accept=".csv,.xlsx" required aria-label="${tr('import')}"><button class="primary">${tr('preview')}</button></form>`);
+    if (action === 'batch' && state.dirty) {
+      const output = document.querySelector('#notice');
+      output.textContent = tr('save');
+      output.hidden = false;
+    }
+    if (action === 'batch' && !state.dirty) showDialog(tr('batch'), `<form id="batch-form">
+      <label>${tr('batchGroups')}<textarea name="groups" required maxlength="2000"></textarea></label>
+      <label>${tr('batchDate')}<input name="date" type="date"></label>
+      <label>${tr('batchAmount')}<input name="amount" maxlength="120"></label>
+      <label>${tr('batchOverrides')}<textarea name="overrides" maxlength="2400"></textarea></label>
+      <button class="primary">${tr('preview')}</button></form>`);
+    if (action === 'launch-batch') { await api('/batches','POST',{id:key}); navigate('batches'); }
+    if (action === 'resume-batch') { await api('/batches/' + key + '/resume','POST'); await render(); }
+    if (action === 'cancel-batch' && confirm(tr('cancel') + '?')) { await api('/batches/' + key + '/cancel','POST'); await render(); }
+    if (action === 'batch-details') {
+      const batch = await api('/batches/' + key);
+      const links = Array.from({length:Math.ceil((batch.counts.issued ?? 0) / 100)}, (_, index) =>
+        `<a class="button" href="/api/v1/batches/${key}/zip?offset=${index * 100}">${tr('zip')} ${index + 1}</a>`).join('');
+      showDialog(tr('batch'), `<p>${tr(batch.status)}</p><dl>${Object.entries(batch.counts).map(([status, count]) =>
+        `<dt>${tr(status)}</dt><dd>${number(count)}</dd>`).join('')}</dl><div class="actions">${links}
+        ${batch.status === 'queued' && issuable() ? button('cancel','cancel-batch:' + key) : ''}
+        ${batch.status === 'blocked' && issuable() ? button('resumeBatch','resume-batch:' + key) : ''}</div>
+        ${Object.entries(batch.errors).map(([code,count]) => `<p>${escape(tr(code))} · ${number(count)}</p>`).join('')}`);
+    }
+    if (action === 'ai-edit') {
+      const target = state.doc;
+      if (!state.dirty) { state.aiTarget = target; navigate('ai'); }
+      else {
+        const output = document.querySelector('#notice');
+        output.textContent = tr('save');
+        output.hidden = false;
+      }
+    }
+    if (action === 'design' || action === 'illustration') {
+      if (state.dirty) {
+        const output = document.querySelector('#notice');
+        output.textContent = tr('save');
+        output.hidden = false;
+      } else showDialog(tr(action), `<form id="${action}-form">
+        <label>${tr('message')}<textarea name="message" maxlength="2000" required></textarea></label>
+        <button class="primary">${tr('send')}</button></form>`);
+    }
+    if (action === 'ai-history') {
+      const plan = state.aiHistory.find((item) => item.id === key);
+      showAiPreview(plan);
+    }
+    if (action === 'gemini-settings') {
+      const provider = key === 'nvidia' ? 'nvidia' : 'gemini';
+      showDialog(tr(provider === 'nvidia' ? 'nvidiaSettings' : 'geminiSettings'),`<form id="gemini-form">
+        <input name="provider" type="hidden" value="${provider}">
+        <label>${provider === 'nvidia' ? 'NVIDIA API key' : tr('geminiKey')}<input name="key" type="password" required autocomplete="off" maxlength="256"></label>
+        <label>${tr('geminiModel')}<input name="model" required maxlength="120" value="${escape(state.gemini.providers[provider].model)}"
+          ${provider === 'nvidia' ? 'placeholder="namespace/model"' : ''}></label>
+        <button class="primary">${tr('save')}</button></form>`);
+    }
+    if (action === 'choose-folder') {
+      try { await FormaFiles.choose(); await render(); }
+      catch (error) { if (error.name !== 'AbortError') throw error; }
+    }
+    if (action === 'clear-folder') { await FormaFiles.clear(); await render(); }
+    if (action === 'ai-confirm') {
+      const result = await api('/ai/plans/' + key + '/confirm','POST');
+      if (result.action === 'add_person') {
+        await render();
+        showDialog(tr('commandSaved'),`<p>${escape(result.person.full_name)}</p>${button('preview','edit-person:'+result.person.id)}`);
+      } else if (result.action === 'export') {
+        const url = '/api/v1/documents/'+result.document_id+'/'+result.format+'?version='+result.version;
+        const filename = await FormaFiles.save(url,false);
+        if (filename) showDialog(tr('saved'),`<p>${escape(filename)}</p>`);
+        else showDialog(tr('export'),`<a class="button primary" href="${url}">${tr(result.format)}</a>`);
+      } else {
+        state.doc = result.document ?? result;
+        navigate('editor');
+      }
+    }
+    if (action === 'import-errors') {
+      const csv = 'line,error\r\n' + state.importErrors.map((row) => row.line + ',' + row.error).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'forma-import-errors.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url),1000);
+    }
+    if (action === 'commit') {
+      const result = await api('/imports/' + key + '/commit','POST');
+      await render();
+      showDialog(tr('import'), `<p>${tr('imported')} · ${number(result.imported)}</p>`);
+    }
+    if (action === 'issue' && !state.dirty) {
+      const layout = typeof state.doc.layout === 'string' ? JSON.parse(state.doc.layout) : state.doc.layout;
+      const content = [state.doc.body,...[layout,...(layout?.pages ?? [])].flatMap(page => (page?.elements ?? []).flatMap(item => [item.text,...(item.cells ?? []).flat()]))].join(' ');
+      if (/\{\{\s*contract\.amount\s*\}\}/.test(content)) {
+        showDialog(tr('confirmIssue'), `<form id="issue-parameters"><label>${tr('batchAmount')}
+          <input name="amount" required maxlength="120"></label><button class="primary">${tr('issue')}</button></form>`);
+      } else if (confirm(tr('confirmIssue'))) {
+        state.doc = await api('/documents/' + state.doc.id + '/issue','POST',{version:state.doc.version});
+        await render();
+      }
+    }
+    if (action === 'issue' && state.dirty) {
+      document.querySelector('#document-form').reportValidity();
+      const noticeBox = document.querySelector('#notice');
+      noticeBox.textContent = tr('save');
+      noticeBox.hidden = false;
+    }
+    if (action === 'revoke' && confirm(tr('confirmRevoke'))) {
+      state.doc = await api('/documents/' + state.doc.id + '/revoke','POST');
+      await render();
+    }
+    if (action === 'import-docx') showDialog(tr('importDocx'), `<form id="docx-import">
+      <p>${tr('layoutNotice')}</p><input type="file" accept=".docx,.html,.htm,.pdf" name="file" required aria-label="${tr('importDocx')}">
+      <label>${tr('mode')}<select name="import_mode"><option value="layout">${tr('preserveLayout')}</option>
+        <option value="text">${tr('importText')}</option></select></label>
+      <button class="primary">${tr('preview')}</button></form>`);
+    if (action === 'confirm-docx') {
+      await api('/templates','POST',{...state.docxPreview,category:'other',language:state.lang});
+      await render();
+    }
+    if (action === 'add-rule') {
+      const templates = await api('/templates');
+      showDialog(tr('automation'), `<form id="rule-form"><p>${tr('onPerson')}</p>
+        <label>${tr('title')}<input name="name" maxlength="150" required></label>
+        <label>${tr('group')}<input name="group_name" maxlength="120" placeholder="${tr('allGroups')}"></label>
+        <label>${tr('templates')}<select name="template_id">${options(templates.map(item => item.id),'',id => templates.find(item => item.id === id).titles[state.lang])}</select></label>
+        <button class="primary">${tr('save')}</button></form>`);
+    }
+    if (action === 'test-rule') {
+      const result = await api('/automations/'+key+'/test','POST');
+      await render();
+      showDialog(tr('ruleTest'), `<p>${escape(result.title)} · ${escape(result.group_name || tr('allGroups'))}</p>`);
+    }
+    if (action === 'enable-rule' || action === 'disable-rule') {
+      await api('/automations/'+key,'PATCH',{enabled:action === 'enable-rule'});
+      await render();
+    }
+    if (action === 'rule-runs') {
+      const runs = await api('/automations/'+key+'/runs');
+      showDialog(tr('runs'), runs.length ? runs.map((run) => `<div class="document-row">
+        <time class="row-title">${escape(run.created.slice(0,16).replace('T',' '))} UTC</time>
+        ${button('preview','open:'+run.document_id)}</div>`).join('') : `<p>${tr('empty')}</p>`);
+    }
+    if (action === 'save-template') {
+      if (state.dirty) {
+        const output = document.querySelector('#notice');
+        output.textContent = tr('save');
+        output.hidden = false;
+      } else {
+        await api('/templates','POST',state.doc);
+        navigate('templates');
+      }
+    }
+    if (action === 'approve-template') {
+      if (!state.dirty && confirm(tr('approveTemplate') + '?')) {
+        await api('/templates/'+state.doc.id+'/approve','POST',{version:state.doc.version});
+        state.doc = {...await api('/templates/'+state.doc.id),template:true};
+        await render();
+      }
+    }
+    if (action === 'versions') {
+      state.history = await api((state.doc.template ? '/templates/' : '/documents/') + state.doc.id + '/versions');
+      showDialog(tr('versions'), state.history.map((item) => `<div class="document-row"><span class="row-title">${tr('version')} ${item.version}<small>${escape(item.created.slice(0, 10))}</small></span>
+        ${editable() && state.doc.status === 'draft' ? button('restore','restore:' + item.version) : ''}</div>`).join(''));
+    }
+    if (action === 'restore') {
+      if (state.dirty && !confirm(tr('unsaved'))) return;
+      const snapshot = state.history.find((item) => item.version === Number(key));
+      state.doc = {...snapshot.document, version:state.doc.version, template:state.doc.template};
+      state.dirty = true;
+      await render();
+    }
+  } catch (error) {
+    const target = control.closest('dialog')?.querySelector('.dialog-notice');
+    if (target) {
+      target.textContent = words[state.lang]?.[error.message] ?? tr('error');
+      target.hidden = false;
+    } else notice(error);
+  } finally { control.disabled = false; }
+});
+
+root.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const fields = Object.fromEntries(new FormData(form));
+  const submit = form.querySelector('button[type="submit"], button:not([type])') ?? document.querySelector('button[form="document-form"]');
+  if (submit) submit.disabled = true;
+  try {
+    if (form.id === 'login') {
+      await api('/auth/login','POST',fields);
+      state.user = await api('/me');
+      state.logo = (await api('/organization').catch(() => ({}))).logo;
+      await openRequestedDocument();
+      await render();
+    }
+    if (form.id === 'organization-form') {
+      const {logo,...profile} = fields;
+      profile.logo = state.orgProfile.logo ?? null;
+      if (logo?.size) profile.logo = (await api('/assets','POST',logo)).id;
+      const updated = await api('/organization','PUT',profile);
+      state.logo = updated.logo;
+      state.user.name = updated.name;
+      await render();
+    }
+    if (form.id === 'organization-user') { await api('/organization/users','POST',fields); await render(); }
+    if (form.id === 'template-filter') { state.templateFilter = fields; await render(); }
+    if (form.id === 'global-search') { state.q = fields.q; navigate('documents'); }
+    if (form.id === 'people-search') { state.peopleFilter = fields; navigate('people'); }
+    if (form.id === 'person-form') {
+      await api('/people' + (state.personId ? '/'+state.personId : ''),state.personId ? 'PUT' : 'POST',fields);
+      await render();
+    }
+    if (form.id === 'import-form') {
+      state.importFile = fields.file;
+      state.importFormat = fields.file.name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv';
+      const metadata = await api('/people/import?inspect=true&format=' + state.importFormat,'POST',fields.file);
+      state.importSheets = metadata.sheets;
+      importMapping();
+    }
+    if (form.id === 'import-mapping') {
+      const {sheet,...columns} = fields;
+      const mapping = Object.fromEntries(Object.entries(columns).filter(([,value]) => value !== '').map(([key,value]) => [key,Number(value)]));
+      const query = new URLSearchParams({format:state.importFormat,mapping:JSON.stringify(mapping)});
+      if (state.importFormat === 'xlsx') query.set('sheet',state.importSheets[state.importActive].name);
+      const data = await api('/people/import?' + query,'POST',state.importFile);
+      state.importErrors = data.errors;
+      showDialog(tr('preview'), `<p>${tr('importReady')} · ${number(data.count)} / ${tr('errors')} · ${number(data.errors.length)}</p>
+        <ul>${data.sample.map((row) => '<li>' + escape(row.full_name) + '</li>').join('')}</ul>
+        ${data.errors.length ? button('downloadErrors','import-errors') : ''}
+        ${data.count ? button('import','commit:' + data.id,'primary') : ''}`);
+    }
+    if (form.id === 'batch-form') {
+      const groups = fields.groups.split('\n').map(group => group.trim()).filter(Boolean);
+      const group_overrides = Object.fromEntries(fields.overrides.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+        const [group,date,...extra] = line.split('=');
+        if (!group?.trim() || !date?.trim() || extra.length) throw new Error('invalid_batch_parameters');
+        return [group.trim(),{'document.date':date.trim()}];
+      }));
+      const parameters = {};
+      if (fields.date) parameters['document.date'] = fields.date;
+      if (fields.amount.trim()) parameters['contract.amount'] = fields.amount.trim();
+      const draft = await api('/batches/preview','POST',{groups,group_overrides,parameters,document:state.doc});
+      showDialog(tr('batch'), `<p>${tr('people')} · ${number(draft.count)}</p>
+        <ul>${draft.sample.map((name) => '<li>' + escape(name) + '</li>').join('')}</ul>
+        ${draft.missing ? `<p>${tr('unfilled_variable')} · ${number(draft.missing)}</p><ul>${draft.missing_sample.map(name => '<li>' + escape(name) + '</li>').join('')}</ul>` : button('confirm','launch-batch:' + draft.id,'primary')}`);
+    }
+    if (form.id === 'docx-import') {
+      const suffix = fields.file.name.toLowerCase().split('.').pop();
+      const format = suffix === 'htm' ? 'html' : suffix;
+      if (!['docx','html','pdf'].includes(format)) throw new Error('invalid_file');
+      if (fields.import_mode === 'layout' || format === 'pdf') {
+        const result = await api('/assets/import-layout?format='+format,'POST',fields.file);
+        const title = fields.file.name.replace(/\.[^.]+$/,'').trim().slice(0,180) || tr('templates');
+        state.docxPreview = {title,body:'',mode:'canvas',layout:result.layout};
+        showDialog(tr('preview'), `<h3>${escape(title)}</h3><p>${tr('pages')} · ${number(result.page_count)}</p>
+          <div id="import-layout-preview"></div>${button('confirm','confirm-docx','primary')}`);
+        FormaStudio.mount(document.querySelector('#import-layout-preview'),state.docxPreview,state.lang,true,() => {});
+      } else {
+        const result = await api('/templates/import-' + format,'POST',fields.file);
+        state.docxPreview = {...result,mode:'flow'};
+        showDialog(tr('preview'), `<h3>${escape(result.title)}</h3><pre>${escape(result.body)}</pre>
+          ${button('confirm','confirm-docx','primary')}`);
+      }
+    }
+    if (form.id === 'rule-form') { await api('/automations','POST',{...fields,language:state.lang}); await render(); }
+    if (form.id === 'issue-parameters') {
+      state.doc = await api('/documents/' + state.doc.id + '/issue','POST',{
+        version:state.doc.version, parameters:{'contract.amount':fields.amount.trim()}
+      });
+      await render();
+    }
+    if (form.id === 'illustration-form') {
+      const plan = await api('/ai/illustration','POST',{...fields,document_id:state.doc.id});
+      showDialog(tr('illustration'), `<div id="illustration-preview"></div>${button('confirm','ai-confirm:'+plan.id,'primary')}`);
+      FormaStudio.mount(document.querySelector('#illustration-preview'),plan.document,state.lang,true,() => {});
+    }
+    if (form.id === 'design-form') {
+      const plans = await api('/ai/design','POST',{...fields,document_id:state.doc.id});
+      showDialog(tr('design'), plans.map((plan,index) => `<section>
+        <h3>${tr('variation')} ${index+1}</h3><div data-design-preview></div>
+        ${button('confirm','ai-confirm:'+plan.id,'primary')}</section>`).join(''));
+      document.querySelectorAll('[data-design-preview]').forEach((container,index) => {
+        FormaStudio.mount(container,plans[index].document,state.lang,true,() => {});
+      });
+    }
+    if (form.id === 'gemini-form') { await api('/ai/settings','PUT',fields); form.reset(); await render(); }
+    if (form.id === 'ai-form') {
+      const plan = await api('/ai/chat','POST',{...fields,document_id:state.aiTarget?.id});
+      showAiPreview(plan);
+    }
+    if (form.id === 'document-form') await saveDocument(form, true);
+  } catch (error) {
+    const target = form.closest('dialog')?.querySelector('.dialog-notice');
+    if (target) {
+      target.textContent = words[state.lang]?.[error.message] ?? tr('error');
+      target.hidden = false;
+    } else notice(error);
+  } finally { if (submit) submit.disabled = false; }
+});
+
+root.addEventListener('input', (event) => {
+  if (event.target.form?.id === 'document-form' && event.target.name) markEdited();
+});
+root.addEventListener('change', async (event) => {
+  if (event.target.id === 'ai-provider') {
+    const provider = event.target.value;
+    localStorage.setItem('forma-ai-provider',provider);
+    const connected = state.gemini.providers[provider].configured;
+    document.querySelector('#ai-connection-state').textContent = tr(connected ? 'aiConnected' : 'aiMissing');
+    event.target.form.querySelector('button').disabled = !connected;
+    return;
+  }
+  if (event.target.dataset.orgRole) {
+    const target = event.target;
+    try {
+      await api('/organization/users/'+target.dataset.orgRole,'PATCH',{role:target.value});
+      await render();
+    } catch (error) {
+      await render();
+      notice(error);
+    }
+    return;
+  }
+  if (event.target.id === 'import-sheet') { importMapping(Number(event.target.value)); return; }
+  if (event.target.name === 'mode' && event.target.form?.id === 'document-form') {
+    const form = event.target.form;
+    const doc = {...state.doc,...Object.fromEntries(new FormData(form)),mode:event.target.value};
+    const zone = form.querySelector('.paper-zone');
+    if (doc.mode === 'canvas') {
+      const studio = document.createElement('div');
+      zone.replaceChildren(studio);
+      state.canvas = FormaStudio.mount(studio, doc, state.lang, false, markEdited, (file,format) => api('/assets?format='+format,'POST',file), notice);
+    } else {
+      const canvas = state.canvas?.();
+      const body = canvas ? canvas.elements.filter(item => item.kind === 'text' || item.kind === 'signature').map(item => item.text).join('\n\n') : (state.doc.body ?? '');
+      zone.innerHTML = flowEditor(body, false, false);
+      state.canvas = null;
+    }
+    markEdited();
+  }
+  if (event.target.id === 'ui-theme') theme(event.target.value);
+  if (event.target.id === 'ui-language') {
+    state.lang = event.target.value;
+    localStorage.setItem('forma-lang', state.lang);
+    render();
+  }
+});
+window.addEventListener('beforeunload', (event) => { if (state.dirty) event.preventDefault(); });
+
+async function openRequestedDocument() {
+  const id = new URLSearchParams(location.search).get('document');
+  if (!state.user || !/^[0-9a-f-]{36}$/i.test(id ?? '')) return;
+  try {
+    state.doc = await api('/documents/' + id);
+    state.route = 'editor';
+  } catch (error) {
+    await render();
+    notice(error);
+    throw error;
+  }
+}
+
+theme(localStorage.getItem('forma-theme') ?? 'system');
+api('/me').then(async (user) => { state.user = user; state.logo = (await api('/organization').catch(() => ({}))).logo; await openRequestedDocument(); await render(); }).catch(() => { if (!state.user) render(); });

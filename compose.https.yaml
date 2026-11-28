@@ -1,0 +1,36 @@
+services:
+  proxy:
+    image: caddy:2.10
+    environment:
+      FORMA_HOST: ${FORMA_HOST:?Set FORMA_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - forma-proxy-data:/data
+      - forma-proxy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      default:
+        ipv4_address: ${FORMA_PROXY_ADDRESS:-172.31.240.10}
+    restart: unless-stopped
+  web:
+    environment:
+      FORMA_PUBLIC_URL: https://${FORMA_HOST:?Set FORMA_HOST}
+      FORWARDED_ALLOW_IPS: ${FORMA_PROXY_ADDRESS:-172.31.240.10}
+    restart: unless-stopped
+  worker:
+    restart: unless-stopped
+
+volumes:
+  forma-proxy-data:
+  forma-proxy-config:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${FORMA_PROXY_SUBNET:-172.31.240.0/24}

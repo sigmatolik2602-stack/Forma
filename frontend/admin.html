@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forma Admin</title><link rel="stylesheet" href="/style.css"><script src="/admin.js" defer></script>
+</head>
+<body>
+<main class="workspace">
+  <div class="heading"><h1>Forma Admin</h1><a class="button" href="/">Рабочее пространство</a></div>
+  <p id="admin-message" class="notice" role="status" hidden></p>
+  <form id="mfa" class="card details" hidden>
+    <label>Код из приложения-аутентификатора<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+    <button class="primary">Подтвердить</button>
+  </form>
+  <div id="admin-content" hidden>
+    <section><div class="section-title"><h2>Компании</h2><div class="actions"><button id="add-organization" type="button" class="primary">Создать компанию</button><button id="reload" type="button">Обновить</button></div></div>
+    <div id="organizations" class="table-wrap"></div></section>
+    <section><h2>Журнал действий</h2><div id="audit" class="table-wrap"></div></section>
+    <section><h2>Оплата</h2>
+      <p id="billing-reminder" class="muted" hidden>Forma доступна бесплатно. Подключение оплаты отложено до выбора платёжного провайдера.</p>
+      <div id="payments" class="table-wrap" hidden></div></section>
+  </div>
+  <dialog id="organization-dialog"><form id="create-organization">
+    <h2>Новая компания</h2>
+    <label>Название<input name="name" required maxlength="120"></label>
+    <label>Почта владельца<input name="email" type="email" required></label>
+    <label>Пароль владельца<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label>Срок по местному времени<input name="expires" type="datetime-local" required></label>
+    <label class="flow-format"><input type="checkbox" name="trial">Пробная лицензия</label>
+    <label>Причина<textarea name="reason" minlength="3" maxlength="500" required></textarea></label>
+    <div class="actions"><button class="primary">Создать</button><button type="button" id="cancel-organization">Отмена</button></div>
+  </form></dialog>
+  <dialog id="change-dialog"><form id="change-license">
+    <h2 id="action-title"></h2>
+    <label id="archive-name" hidden>Введите название компании<input name="name" maxlength="120"></label>
+    <label id="expiry">Новый срок по местному времени<input name="expires" type="datetime-local"></label>
+    <label>Причина<textarea name="reason" minlength="3" maxlength="500" required></textarea></label>
+    <div class="actions"><button class="primary">Подтвердить</button><button type="button" id="cancel-change">Отмена</button></div>
+  </form></dialog>
+</main>
+</body></html>

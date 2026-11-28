@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: forma
+      POSTGRES_USER: forma
+      POSTGRES_PASSWORD: ${FORMA_POSTGRES_PASSWORD:?Set FORMA_POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - forma-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "forma", "-d", "forma"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  web:
+    environment:
+      FORMA_DATABASE_URL: ${FORMA_DATABASE_URL:?Set FORMA_DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  worker:
+    environment:
+      FORMA_DATABASE_URL: ${FORMA_DATABASE_URL:?Set FORMA_DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  forma-postgres:
