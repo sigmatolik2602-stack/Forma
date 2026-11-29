@@ -7,6 +7,7 @@ RUN --mount=type=secret,id=forma_build_ca \
     npm ci --omit=dev --no-audit --no-fund
 COPY --chown=node:node server server
 COPY --chown=node:node frontend frontend
+COPY --chown=node:node client client
 RUN mkdir data && chown node:node data
 USER node
 ENV FORMA_HOST_BIND=0.0.0.0

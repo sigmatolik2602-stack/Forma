@@ -45,7 +45,7 @@ export function listTemplates(store,user,favoritesOnly=false) {
   const custom=store.all('SELECT * FROM templates WHERE org=? ORDER BY created DESC LIMIT 100',user.org).map(row=>{
     const doc=JSON.parse(row.payload);
     return {id:row.id,category:doc.category,mode:doc.mode,titles:Object.fromEntries(languages.map(l=>[l,doc.title])),
-      bodies:Object.fromEntries(languages.map(l=>[l,doc.body])),layout:doc.layout,formatted:doc.formatted,language:doc.language,
+      bodies:Object.fromEntries(languages.map(l=>[l,doc.body])),layout:doc.layout,rich:doc.rich,formatted:doc.formatted,language:doc.language,
       version:row.version,status:row.status};
   });
   return [...systemTemplates.map(t=>t.id==='atlas-reference'

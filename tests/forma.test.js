@@ -192,3 +192,36 @@ test('shapes, opacity and hidden elements survive the saved document and PDF exp
   assert.equal(pdf.status,200,JSON.stringify(pdf.data));
   assert.equal(pdf.data.subarray(0,4).toString(),'%PDF');
 });
+
+test('rich editor exports its formatting, tables and page breaks and preserves issued data',async()=>{
+  const {PDFDocument}=await import('pdf-lib');
+  const {default:JSZip}=await import('jszip');
+  const paragraph=text=>({type:'paragraph',content:[{type:'text',text}]});
+  const rich={type:'doc',attrs:{pageSize:'letter',orientation:'landscape',margin:'narrow'},content:[
+    {type:'heading',attrs:{level:1,textAlign:'center'},content:[{type:'text',text:'Отчёт Atlas'}]},
+    {type:'paragraph',content:[{type:'text',text:'{{person.',marks:[{type:'bold'}]},
+      {type:'text',text:'full_name}}',marks:[{type:'italic'}]}]},
+    {type:'table',content:[{type:'tableRow',content:[{type:'tableHeader',content:[paragraph('Задача')]},{type:'tableCell',content:[paragraph('Статус')]}]}]},
+    {type:'pageBreak'},
+    {type:'paragraph',content:[{type:'text',text:'Результат',marks:[{type:'underline'},{type:'textStyle',attrs:{color:'#224488',fontSize:'16pt'}}]}]},
+  ]};
+  const payload={title:'Структурированный документ',mode:'flow',person_id:person.id,rich};
+  const count=(await request('/documents')).data.length;
+  const preview=await request('/documents/preview','POST',payload);
+  assert.equal(preview.status,200);
+  const printed=await PDFDocument.load(preview.data);
+  assert.equal(printed.getPageCount(),2);
+  assert.deepEqual(printed.getPage(0).getSize(),{width:792,height:612});
+  assert.equal((await request('/documents')).data.length,count);
+  const saved=await request('/documents','POST',payload);
+  assert.equal(saved.status,201);
+  const issued=await request('/documents/'+saved.data.id+'/issue','POST',{version:1});
+  assert.equal(issued.status,200,JSON.stringify(issued.data));
+  assert.equal(JSON.parse(issued.data.rendered_rich).content[1].content[0].text,'Аида');
+  const word=await request('/documents/'+saved.data.id+'/docx');
+  assert.equal(word.status,200);
+  const xml=await (await JSZip.loadAsync(word.data)).file('word/document.xml').async('text');
+  for(const markup of ['<w:tbl','w:type="page"','w:val="center"','w:orient="landscape"','Аида','224488']) assert.ok(xml.includes(markup),markup);
+  const invalid=await request('/documents','POST',{...payload,rich:{type:'doc',content:[{type:'image',attrs:{src:'https://example.test/external.png'}}]}});
+  assert.equal(invalid.status,422);
+});

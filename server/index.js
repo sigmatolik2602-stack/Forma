@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { root, id, now, clean, fail, epoch, token, hash, same, passwordHash, license, billing, openStore,
   member, scoped, createUser, session, page, fold } from './core.js';
-import { addDocument, updateDocument, issueDocument, revokeDocument, pdfBytes, wordBytes } from './documents.js';
+import { addDocument, documentData, updateDocument, issueDocument, revokeDocument, pdfBytes, wordBytes } from './documents.js';
 import { builtIn, listTemplates, saveTemplate, systemTemplates } from './templates.js';
 import { workspaceRoutes } from './workspace.js';
 import { assetRoutes } from './assets.js';
@@ -24,7 +24,7 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
     req.requestId=id();
     res.set({
       'X-Request-ID':req.requestId,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
-      'Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; frame-src blob:; frame-ancestors 'none'; base-uri 'none'",
     });
     if (req.path.startsWith('/api/')) res.set('Cache-Control','no-store');
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.get('origin')) {
@@ -116,6 +116,12 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
       instr(FORMA_FOLD(title),?)>0 OR instr(FORMA_FOLD(number),?)>0 OR instr(FORMA_FOLD(recipient),?)>0)
       ORDER BY created DESC,id DESC LIMIT ? OFFSET ?`,user.org,Number(req.query.archive==='true'),q,q,q,...page(req.query)));
   });
+  api.post('/documents/preview',async(req,res)=>{
+    const user=member(store,req,'edit');
+    const doc=documentData(store,user.org,req.body);
+    const bytes=await pdfBytes(store,{...doc,org:user.org,layout:doc.layout?JSON.stringify(doc.layout):null},baseUrl(req));
+    res.type('pdf').send(bytes);
+  });
   api.get('/documents/:id',(req,res)=>res.json(scoped(store,'documents',req.params.id,member(store,req).org)));
   api.post('/documents',(req,res)=>res.status(201).json(store.tx(()=>addDocument(store,member(store,req,'edit').org,req.body))));
   api.patch('/documents/:id',(req,res)=>res.json(store.tx(()=>updateDocument(store,member(store,req,'edit').org,req.params.id,req.body))));
@@ -129,7 +135,7 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
   for (const format of ['pdf','docx']) api.get('/documents/:id/'+format,async(req,res)=>{
     const doc=scoped(store,'documents',req.params.id,member(store,req).org);
     if (req.query.version!==undefined&&String(doc.version)!==req.query.version) fail(409,'version_conflict_or_locked');
-    const data=format==='pdf'?await pdfBytes(store,doc,baseUrl(req)):await wordBytes(doc);
+    const data=format==='pdf'?await pdfBytes(store,doc,baseUrl(req)):await wordBytes(doc,store);
     res.attachment('forma-'+doc.id+'.'+format).send(data);
   });
   api.get('/verify/:token',(req,res)=>{
@@ -143,6 +149,7 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
   extraRoutes(api,store,baseUrl,transport);
   api.use((_req,_res,next)=>next(Object.assign(Error('not_found'),{status:404,code:'not_found'})));
   app.use('/api/v1',api);
+  app.use('/fonts',express.static(join(root,'server','fonts'),{maxAge:'7d'}));
   app.use(express.static(join(root,'frontend')));
   app.use((error,req,res,_next)=>{
     const status=error.status>=400&&error.status<=599?error.status:500;

@@ -6,6 +6,7 @@ import fontkit from '@pdf-lib/fontkit';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { readAsset } from './storage.js';
+import { normalizeRich, replaceRich, richPageSettings, richPdf, richPlain, richWord } from './rich.js';
 import { clean, fail, id, now, profile, scoped, token, root } from './core.js';
 
 export const languages = ['ru','uz','en'];
@@ -48,6 +49,10 @@ export function documentData(store, org, input) {
   }
   const doc = parse(DocumentSchema, {...input,layout});
   if (doc.person_id) scoped(store,'people',doc.person_id,org);
+  if (doc.mode==='flow' && input.rich) {
+    doc.rich=normalizeRich(input.rich,asset=>scoped(store,'canvas_assets',asset,org));
+    doc.body=richPlain(doc.rich);
+  }
   if (doc.layout) {
     if (doc.mode !== 'canvas') fail(422,'invalid_document_properties');
     for (const page of [doc.layout,...doc.layout.pages]) {
@@ -62,12 +67,12 @@ function revision(store, doc) {
   return doc;
 }
 const values = doc => [doc.title,doc.category,doc.language,doc.mode,doc.body,doc.person_id ?? null,
-  doc.layout ? JSON.stringify(doc.layout) : null,Number(doc.formatted && doc.mode === 'flow')];
+  doc.layout ? JSON.stringify(doc.layout) : null,Number(doc.formatted && doc.mode === 'flow'),doc.rich?JSON.stringify(doc.rich):null];
 
 export function addDocument(store, org, input) {
   const doc = documentData(store,org,input);
   const key = id();
-  store.run('INSERT INTO documents(id,org,title,category,language,mode,body,person_id,layout,formatted,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+  store.run('INSERT INTO documents(id,org,title,category,language,mode,body,person_id,layout,formatted,rich,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
     key,org,...values(doc),now());
   return revision(store,scoped(store,'documents',key,org));
 }
@@ -76,7 +81,7 @@ export function updateDocument(store, org, key, input) {
   const row = scoped(store,'documents',key,org);
   if (input.version !== row.version || row.status !== 'draft') fail(409,'version_conflict_or_locked');
   const data = documentData(store,org,input);
-  store.run('UPDATE documents SET title=?,category=?,language=?,mode=?,body=?,person_id=?,layout=?,formatted=?,version=version+1 WHERE id=?',
+  store.run('UPDATE documents SET title=?,category=?,language=?,mode=?,body=?,person_id=?,layout=?,formatted=?,rich=?,version=version+1 WHERE id=?',
     ...values(data),key);
   return revision(store,scoped(store,'documents',key,org));
 }
@@ -104,8 +109,10 @@ export function issueDocument(store, user, key, version, parameters = {}, snapsh
     item.text = replace(item.text);
     if (item.cells) item.cells = item.cells.map(row => row.map(replace));
   }
-  store.run(`UPDATE documents SET status='issued',number=?,issued=?,token=?,rendered=?,rendered_layout=?,
-    recipient=?,issuer=?,version=version+1 WHERE id=?`,number,now(),token(),replace(doc.body),layout?JSON.stringify(layout):null,person?.full_name??'',org.name,key);
+  const rich=doc.rich?replaceRich(normalizeRich(doc.rich),replace):null;
+  store.run(`UPDATE documents SET status='issued',number=?,issued=?,token=?,rendered=?,rendered_layout=?,rendered_rich=?,
+    recipient=?,issuer=?,version=version+1 WHERE id=?`,number,now(),token(),rich?richPlain(rich):replace(doc.body),
+    layout?JSON.stringify(layout):null,rich?JSON.stringify(rich):null,person?.full_name??'',org.name,key);
   return revision(store,scoped(store,'documents',key,user.org));
 }
 
@@ -122,7 +129,7 @@ const colors = hex => {
   const channels = hex.slice(1).match(/../g).map(value => parseInt(value,16)/255);
   return rgb(...channels);
 };
-const fonts = Promise.all(['DejaVuSans.ttf','DejaVuSans-Bold.ttf'].map(name=>readFile(join(root,'server/fonts',name))));
+const fonts = Promise.all(['DejaVuSans.ttf','DejaVuSans-Bold.ttf','DejaVuSans-Oblique.ttf','DejaVuSans-BoldOblique.ttf'].map(name=>readFile(join(root,'server/fonts',name))));
 
 function lines(value,font,size,width) {
   return String(value ?? '').replace(/\r/g,'').split('\n').flatMap(paragraph => {
@@ -146,7 +153,7 @@ function lines(value,font,size,width) {
 export async function pdfBytes(store,doc,baseUrl) {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  const [normal,bold]=await Promise.all((await fonts).map(font=>pdf.embedFont(font,{subset:true})));
+  const [normal,bold,italic,boldItalic]=await Promise.all((await fonts).map(font=>pdf.embedFont(font,{subset:true})));
   const qr=doc.token ? await pdf.embedPng(await QRCode.toBuffer(`${baseUrl}/verify.html?t=${doc.token}`)) : null;
   const layout = doc.layout ? parse(Canvas,JSON.parse(doc.rendered_layout??doc.layout)) : null;
   if (layout) {
@@ -194,6 +201,14 @@ export async function pdfBytes(store,doc,baseUrl) {
         } else draw(item.kind==='logo'?'Atlas':item.text,x,top,w,h,2);
       }
     }
+  } else if (doc.rich) {
+    const layout=await richPdf(pdf,store,doc.org,normalizeRich(doc.rendered_rich??doc.rich),{normal,bold,italic,boldItalic});
+    if (qr) {
+      if(layout.current().y<128) layout.add();
+      const {page,y}=layout.current();
+      page.drawText(doc.number,{x:layout.margin,y:y-13,font:normal,size:10});
+      page.drawImage(qr,{x:layout.margin,y:y-78,width:60,height:60});
+    }
   } else {
     let p,y;
     const add=()=>{p=pdf.addPage([595.28,841.89]);y=785;};
@@ -219,8 +234,19 @@ export async function pdfBytes(store,doc,baseUrl) {
   return Buffer.from(await pdf.save());
 }
 
-export async function wordBytes(doc) {
+export async function wordBytes(doc,store) {
   if (doc.mode !== 'flow') fail(422,'unsupported_format');
+  if (doc.rich) {
+    const model=normalizeRich(doc.rendered_rich??doc.rich);
+    const children=await richWord(store,doc.org,model);
+    if (doc.number) children.push(new Paragraph(doc.number));
+    const {width,height,margin}=richPageSettings(model.attrs),twips=Math.round(margin*20);
+    return Packer.toBuffer(new Word({sections:[{children,properties:{page:{
+      size:{width:Math.round(Math.min(width,height)*20),height:Math.round(Math.max(width,height)*20),
+        orientation:width>height?'landscape':'portrait'},
+      margin:{top:twips,right:twips,bottom:twips,left:twips},
+    }}}]}));
+  }
   const children=[new Paragraph({text:doc.title,heading:HeadingLevel.TITLE})];
   for (const line of (doc.rendered??doc.body).split('\n')) {
     if (doc.formatted && line.trim()==='[[page]]') children.push(new Paragraph({children:[new PageBreak()]}));
