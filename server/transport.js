@@ -1,5 +1,5 @@
 import tls from 'node:tls';
-import { EnvHttpProxyAgent } from 'undici';
+import { EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
 
 let agent;
 export function providerFetch(url, options) {
@@ -12,5 +12,5 @@ export function providerFetch(url, options) {
       : undefined;
     agent=new EnvHttpProxyAgent({requestTls:{ca},proxyTls:{ca}});
   }
-  return fetch(url,{...options,dispatcher:agent});
+  return undiciFetch(url,{...options,dispatcher:agent});
 }
