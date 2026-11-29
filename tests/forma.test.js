@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createApp } from '../server/index.js';
 import { workOnce } from '../server/batches.js';
 import { createHmac, createCipheriv, randomBytes } from 'node:crypto';
+import sharp from 'sharp';
 import { masterFile } from '../server/core.js';
 
 const directory=await mkdtemp(join(tmpdir(),'forma-node-test-'));
@@ -22,6 +23,9 @@ const external=async(url,options)=>{
     action:'create_template',title:'Справка Atlas',body:'Текст справки',category:'reference',mode:'canvas'
   };
   if (JSON.stringify(body).includes('голубым')) data={message:'Подготовлено',edits:[{action:'background',color:'#eef5ff'}]};
+  if (JSON.stringify(body).includes('Измени второй блок')) data={message:'Заменён второй блок',operations:[
+    {op:'replace_flow_blocks',start:1,count:1,blocks:[{type:'paragraph',content:[{type:'text',text:'Только второй блок'}]}]}
+  ]};
   return Response.json((url.includes('nvidia')||url.includes('openrouter.ai'))?{choices:[{message:{content:JSON.stringify(data)}}]}
     :{candidates:[{content:{parts:[{text:JSON.stringify(data)}]}}]});
 };
@@ -69,6 +73,38 @@ test('the Atlas starter supports PDF export and optimistic edits',async()=>{
   assert.equal(pdf.status,200,JSON.stringify(pdf.data));
   assert.equal(pdf.data.subarray(0,4).toString(),'%PDF');
 });
+test('canvas exports a physically sized PNG at 300 DPI',async()=>{
+  const png=await request('/documents/'+doc.id+'/png');
+  assert.equal(png.status,200,JSON.stringify(png.data));
+  const image=await sharp(png.data).metadata();
+  assert.equal(image.format,'png');
+  assert.equal(image.density,300);
+  assert.equal(image.width,2481);
+  assert.equal(image.height,3508);
+  assert.equal((await request('/documents/'+doc.id+'/png?page=2')).status,422);
+  const canonical=JSON.parse(doc.content_json);
+  assert.equal(canonical.schema_version,1);
+  assert.equal(canonical.mode,'canvas');
+  assert.ok(canonical.pages[0].nodes[0].style);
+});
+
+test('document PATCH can persist validated operations without losing metadata',async()=>{
+  const created=await request('/documents','POST',{title:'Patch example',mode:'flow',
+    rich:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'One'}]}]}});
+  assert.equal(created.status,201);
+  const path='/documents/'+created.data.id;
+  const update=await request(path,'PATCH',{version:created.data.version,operations:[{
+    op:'replace_flow_blocks',start:0,count:1,blocks:[{type:'paragraph',content:[{type:'text',text:'Two'}]}]
+  }]});
+  assert.equal(update.status,200,JSON.stringify(update.data));
+  assert.equal(update.data.title,'Patch example');
+  assert.equal(update.data.body,'Two');
+  const rejected=await request(path,'PATCH',{version:update.data.version,operations:[{
+    op:'replace_flow_blocks',start:5,count:1,blocks:[]
+  }]});
+  assert.equal(rejected.status,422);
+  assert.equal((await request(path)).data.version,update.data.version);
+});
 test('NVIDIA settings and confirmation add a real person, without returning the key',async()=>{
   const key='this-is-a-synthetic-test-key';
   const settings=await request('/ai/settings','PUT',{provider:'nvidia',model:'nvidia/example',key});
@@ -87,6 +123,17 @@ test('NVIDIA settings and confirmation add a real person, without returning the 
   const canvas=await request('/ai/editor','POST',{layout:JSON.parse(doc.layout),page:0,message:'Сделай фон голубым',provider:'nvidia'});
   assert.equal(canvas.status,200,JSON.stringify(canvas.data));
   assert.equal(canvas.data.layout.background,'#eef5ff');
+});
+test('flow AI returns structured edits without changing saved documents',async()=>{
+  const rich={type:'doc',content:[
+    {type:'heading',attrs:{level:1},content:[{type:'text',text:'Atlas',marks:[{type:'bold'}]}]},
+    {type:'paragraph',content:[{type:'text',text:'Черновой текст'}]}
+  ]};
+  const result=await request('/ai/editor/text','POST',{rich,provider:'nvidia',message:'Измени второй блок'});
+  assert.equal(result.status,200,JSON.stringify(result.data));
+  assert.equal(result.data.changed,true);
+  assert.deepEqual(result.data.rich.content[0],rich.content[0]);
+  assert.equal(result.data.rich.content[1].content[0].text,'Только второй блок');
 });
 test('an existing encrypted Gemini key remains readable after migration',async()=>{
   const org=store.get('SELECT id FROM organizations').id,key=masterFile(store),iv=randomBytes(16),time=Buffer.alloc(8);
@@ -114,6 +161,31 @@ test('batch issuance and QR verification work',async()=>{
   assert.equal(exported.status,200);
   assert.ok(exported.data.subarray(0,2).equals(Buffer.from('PK')));
 });
+test('Atlas starter can be reviewed, approved, issued and verified',async()=>{
+  const [starter]=(await request('/templates')).data;
+  const settings=(await request('/organization')).data;
+  const profile=await request('/organization','PUT',{...settings,director:'Директор Atlas'});
+  assert.equal(profile.status,200,JSON.stringify(profile.data));
+  const created=await request('/documents','POST',{
+    title:starter.titles.ru,category:'reference',mode:'canvas',layout:starter.layouts.ru,person_id:person.id
+  });
+  assert.equal(created.status,201);
+  const endpoint='/documents/'+created.data.id;
+  const review=await request(endpoint+'/status','POST',{version:created.data.version,status:'review'});
+  assert.equal(review.data.status,'review');
+  const approved=await request(endpoint+'/status','POST',{version:review.data.version,status:'approved'});
+  assert.equal(approved.data.status,'approved');
+  const issued=await request(endpoint+'/issue','POST',{version:approved.data.version});
+  assert.equal(issued.status,200,JSON.stringify(issued.data));
+  assert.equal(issued.data.status,'issued');
+  const layout=JSON.parse(issued.data.rendered_layout);
+  assert.ok(layout.elements.some(node=>node.text.includes(person.full_name)));
+  assert.ok(layout.elements.some(node=>node.kind==='qr'));
+  assert.equal((await request(endpoint+'/qr')).status,200);
+  const revisions=(await request(endpoint+'/versions')).data;
+  assert.equal(revisions[0].reason,'issued');
+  assert.equal((await request(endpoint+'/versions/'+revisions[0].version+'/pdf')).status,200);
+});
 test('CSV import and DOCX text import run on the JavaScript API',async()=>{
   const csv=Buffer.from('full_name,group_name\nИван,JavaScript\nИван,JavaScript');
   const inspected=await request('/people/import?format=csv&inspect=true','POST',csv);
@@ -121,7 +193,7 @@ test('CSV import and DOCX text import run on the JavaScript API',async()=>{
   const plan=await request('/people/import?format=csv','POST',csv);
   assert.equal(plan.data.count,1);
   assert.equal((await request('/imports/'+plan.data.id+'/commit','POST')).data.imported,1);
-  const issued=(await request('/documents?archive=true')).data[0];
+  const issued=(await request('/documents?archive=true')).data.find(item=>item.mode==='flow'&&item.status==='issued');
   const word=await request('/documents/'+issued.id+'/docx');
   const imported=await request('/templates/import-docx','POST',word.data);
   assert.equal(imported.status,200,JSON.stringify(imported.data));

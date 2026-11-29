@@ -26,15 +26,18 @@ window.FormaFiles = (() => {
     await record('readwrite',store => store.delete('destination'));
     folder = null;
   }
+  async function permittedFolder(ask = true) {
+    const destination=folder;
+    if (!destination) return null;
+    const permission=ask?await destination.requestPermission({mode:'readwrite'}):await destination.queryPermission({mode:'readwrite'});
+    if (permission==='granted') return destination;
+    if (ask) throw Error('folder_permission');
+    return null;
+  }
   async function save(url, ask = true) {
-    const destination = folder;
+    const destination=await permittedFolder(ask);
     if (!destination) {
       if (ask) location.assign(url);
-      return null;
-    }
-    if (ask ? await destination.requestPermission({mode:'readwrite'}) !== 'granted'
-            : await destination.queryPermission({mode:'readwrite'}) !== 'granted') {
-      if (ask) throw Error('folder_permission');
       return null;
     }
     const response = await fetch(url);
@@ -44,6 +47,9 @@ window.FormaFiles = (() => {
     }
     const name = /filename="([A-Za-z0-9_.-]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
     if (!name) throw Error('error');
+    return write(await response.blob(),name,destination);
+  }
+  async function write(blob,name,destination) {
     let filename = name;
     let index = 1;
     while (true) {
@@ -58,7 +64,7 @@ window.FormaFiles = (() => {
     const target = await destination.getFileHandle(filename,{create:true});
     const sink = await target.createWritable();
     try {
-      await sink.write(await response.blob());
+      await sink.write(blob);
       await sink.close();
     } catch (error) {
       await sink.abort().catch(() => {});
@@ -66,5 +72,5 @@ window.FormaFiles = (() => {
     }
     return filename;
   }
-  return {ready,supported,choose,clear,save,name:() => folder?.name ?? ''};
+  return {ready,supported,choose,clear,save,write,permittedFolder,name:() => folder?.name ?? ''};
 })();

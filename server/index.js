@@ -1,13 +1,14 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import QRCode from 'qrcode';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { root, id, now, clean, fail, epoch, token, hash, same, passwordHash, license, billing, openStore,
   member, scoped, createUser, session, page, fold } from './core.js';
-import { addDocument, documentData, updateDocument, issueDocument, revokeDocument, pdfBytes, wordBytes } from './documents.js';
+import { addDocument, documentData, updateDocument, changeDocumentStatus, issueDocument, revokeDocument, pdfBytes, wordBytes } from './documents.js';
 import { builtIn, listTemplates, saveTemplate, systemTemplates } from './templates.js';
 import { workspaceRoutes } from './workspace.js';
-import { assetRoutes } from './assets.js';
+import { assetRoutes, rasterPage } from './assets.js';
 import { aiRoutes } from './ai.js';
 import { batchRoutes, workOnce } from './batches.js';
 import { extraRoutes } from './integrations.js';
@@ -112,25 +113,68 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
   });
   api.get('/documents',(req,res)=>{
     const user=member(store,req),q=fold(req.query.q);
-    res.json(store.all(`SELECT * FROM documents WHERE org=? AND (?=0 OR status!='draft') AND (
+    res.json(store.all(`SELECT * FROM documents WHERE org=? AND (?=0 OR status IN ('issued','revoked')) AND (
       instr(FORMA_FOLD(title),?)>0 OR instr(FORMA_FOLD(number),?)>0 OR instr(FORMA_FOLD(recipient),?)>0)
       ORDER BY created DESC,id DESC LIMIT ? OFFSET ?`,user.org,Number(req.query.archive==='true'),q,q,q,...page(req.query)));
   });
-  api.post('/documents/preview',async(req,res)=>{
+  api.post(['/documents/preview','/documents/preview-pdf'],async(req,res)=>{
     const user=member(store,req,'edit');
     const doc=documentData(store,user.org,req.body);
     const bytes=await pdfBytes(store,{...doc,org:user.org,layout:doc.layout?JSON.stringify(doc.layout):null},baseUrl(req));
     res.type('pdf').send(bytes);
   });
+  async function downloadPng(req,res,doc) {
+    const layout=typeof doc.layout==='string'?JSON.parse(doc.layout):doc.layout;
+    const sheet=Number(req.query.page??1);
+    if (!layout || !Number.isInteger(sheet) || sheet<1 || sheet>1+(layout.pages?.length??0)) fail(422,'invalid_document_properties');
+    const pdf=await pdfBytes(store,{...doc,layout:JSON.stringify(layout)},baseUrl(req));
+    res.attachment('forma-page-'+sheet+'.png').send(await rasterPage(pdf,sheet));
+  }
+  api.post('/documents/export-png',async(req,res)=>{
+    const user=member(store,req,'edit');
+    await downloadPng(req,res,{...documentData(store,user.org,req.body),org:user.org});
+  });
+  api.post('/documents/export-docx',async(req,res)=>{
+    const user=member(store,req,'edit');
+    const doc=documentData(store,user.org,req.body);
+    if (doc.mode!=='flow') fail(422,'invalid_document_properties');
+    res.attachment('forma.docx').send(await wordBytes({...doc,org:user.org},store));
+  });
+  api.get('/documents/:id/qr',async(req,res)=>{
+    const doc=scoped(store,'documents',req.params.id,member(store,req).org);
+    if (!doc.token) fail(404,'not_found');
+    res.type('png').send(await QRCode.toBuffer(baseUrl(req)+'/verify.html?t='+doc.token));
+  });
+  api.get('/documents/:id/png',async(req,res)=>{
+    const user=member(store,req);
+    await downloadPng(req,res,scoped(store,'documents',req.params.id,user.org));
+  });
   api.get('/documents/:id',(req,res)=>res.json(scoped(store,'documents',req.params.id,member(store,req).org)));
-  api.post('/documents',(req,res)=>res.status(201).json(store.tx(()=>addDocument(store,member(store,req,'edit').org,req.body))));
-  api.patch('/documents/:id',(req,res)=>res.json(store.tx(()=>updateDocument(store,member(store,req,'edit').org,req.params.id,req.body))));
+  api.post('/documents',(req,res)=>{
+    const user=member(store,req,'edit');
+    res.status(201).json(store.tx(()=>addDocument(store,user.org,req.body,user.id)));
+  });
+  api.patch('/documents/:id',(req,res)=>{
+    const user=member(store,req,'edit');
+    res.json(store.tx(()=>updateDocument(store,user.org,req.params.id,req.body,user.id)));
+  });
+  api.post('/documents/:id/status',(req,res)=>{
+    const user=member(store,req,req.body.status==='review'?'edit':'issue');
+    res.json(store.tx(()=>changeDocumentStatus(store,user,req.params.id,req.body.version,req.body.status)));
+  });
   api.post('/documents/:id/issue',(req,res)=>res.json(store.tx(()=>issueDocument(store,member(store,req,'issue'),req.params.id,req.body.version,req.body.parameters))));
   api.post('/documents/:id/revoke',(req,res)=>res.json(store.tx(()=>revokeDocument(store,member(store,req,'issue'),req.params.id))));
   api.get('/documents/:id/versions',(req,res)=>{
     const doc=scoped(store,'documents',req.params.id,member(store,req).org);
-    res.json(store.all('SELECT version,snapshot,created FROM revisions WHERE document_id=? ORDER BY version DESC LIMIT 100',doc.id)
-      .map(({version,snapshot,created})=>({version,document:JSON.parse(snapshot),created})));
+    res.json(store.all(`SELECT r.version,r.snapshot,r.created,r.reason,u.email AS author FROM revisions r
+      LEFT JOIN users u ON u.id=r.author_id AND u.org=? WHERE r.document_id=? ORDER BY r.version DESC LIMIT 100`,doc.org,doc.id)
+      .map(({version,snapshot,created,reason,author})=>({version,document:JSON.parse(snapshot),created,reason,author,size:Buffer.byteLength(snapshot)})));
+  });
+  api.get('/documents/:id/versions/:version/pdf',async(req,res)=>{
+    const doc=scoped(store,'documents',req.params.id,member(store,req).org);
+    const row=store.get('SELECT snapshot FROM revisions WHERE document_id=? AND version=?',doc.id,req.params.version);
+    if (!row) fail(404,'not_found');
+    res.type('pdf').send(await pdfBytes(store,{...JSON.parse(row.snapshot),org:doc.org},baseUrl(req)));
   });
   for (const format of ['pdf','docx']) api.get('/documents/:id/'+format,async(req,res)=>{
     const doc=scoped(store,'documents',req.params.id,member(store,req).org);

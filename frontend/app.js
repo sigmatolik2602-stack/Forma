@@ -89,6 +89,16 @@ for (const [lang, labels] of Object.entries({ru:['До','После','Откло
   [words[lang].beforeEdit,words[lang].afterEdit,words[lang].discardEdit] = labels;
 }
 
+for (const lang of Object.keys(words)) words[lang].png = 'PNG · 300 DPI';
+
+for (const [lang, labels] of Object.entries({
+  ru:['На согласовании','На согласование','Утвердить документ','Вернуть в черновик'],
+  en:['In review','Submit for review','Approve document','Return to draft'],
+  uz:['Ko‘rib chiqilmoqda','Ko‘rib chiqishga yuborish','Hujjatni tasdiqlash','Qoralamaga qaytarish']
+})) {
+  [words[lang].review,words[lang].submitReview,words[lang].approveDocument,words[lang].returnDraft]=labels;
+}
+
 const extraCategories = {
   diploma:['Диплом','Diploma','Diplom'], directive:['Распоряжение','Directive','Farmoyish'],
   decision:['Решение','Decision','Qaror'], minutes:['Протокол','Minutes','Bayonnoma'],
@@ -118,6 +128,7 @@ const icons = {
 const root = document.querySelector('#root');
 let autosaveTimer;
 let conflictForm;
+let pendingCheckpoint;
 const saveLabels = {
   ru:['Изменения не сохранены','Сохранение…','Ошибка сохранения','Конфликт версий','Повторить','Загрузить новую версию','Сохранить мои правки как копию'],
   en:['Unsaved changes','Saving…','Save failed','Version conflict','Retry','Load latest version','Save my changes as a copy'],
@@ -220,10 +231,11 @@ function documentList(rows) {
 const uploadDesignAsset=(file,format)=>api('/assets?format='+format,'POST',file);
 const documentPayload=form=>{
   const fields=Object.fromEntries(new FormData(form));
+  const rich = fields.mode==='flow' ? state.flow?.json()??null : null;
+  const layout = fields.mode==='canvas' ? state.canvas?.()??null : null;
   return {...fields,person_id:fields.person_id||null,version:state.doc.version,
     body:fields.mode==='flow'?state.flow?.text()??state.doc.body??'':'',
-    rich:fields.mode==='flow'?state.flow?.json()??null:null,
-    formatted:false,layout:fields.mode==='canvas'?state.canvas?.()??null:null};
+    formatted:false,content:rich||layout ? FormaPatch.canonical(fields.mode,rich??layout) : null};
 };
 
 function templateGrid(templates) {
@@ -240,9 +252,10 @@ function pagination(length) {
   return `<div class="actions">${state.offset > 0 ? button('back','prev') : ''}${length === 50 ? button('next','next') : ''}</div>`;
 }
 
-async function render() {
+async function render(preserveEditorHistory = false) {
   clearTimeout(autosaveTimer);
   conflictForm = null;
+  pendingCheckpoint=null;
   state.flow?.destroy();
   state.flow=null;
   shell();
@@ -292,7 +305,10 @@ async function render() {
           <button>${tr('filter')}</button></form>` + templateGrid(visible);
     } else if (state.route === 'editor') {
       const doc = state.doc;
-      const people = doc.template ? [] : await api('/people?limit=100');
+      const [people,organization]=await Promise.all([
+        doc.template?[]:api('/people?limit=100'),api('/organization').catch(()=>null)
+      ]);
+      state.editorLogo=organization?.logo??null;
       if (doc.person_id && !people.some((person) => person.id === doc.person_id)) people.push(await api('/people/' + doc.person_id));
       const locked = !editable() || doc.status !== 'draft';
       const disabled = locked ? 'disabled' : '';
@@ -303,26 +319,35 @@ async function render() {
         doc.template ? '' : `<label>${tr('person')}<select name="person_id" ${disabled}><option value="">${tr('none')}</option>${options(people.map((person) => person.id), doc.person_id, (id) => people.find((person) => person.id === id).full_name)}</select></label>`];
       page.innerHTML = heading(doc.title || tr('create'), [
         !locked ? button('previewPdf','preview-editor') : '',
+        !locked ? `<span id="editor-png" ${doc.mode==='canvas'?'':'hidden'}>${button('png','export-png')}</span>` :
+          doc.id && !doc.template && doc.mode==='canvas' ? `<a class="button" href="/api/v1/documents/${doc.id}/png">${tr('png')}</a>` : '',
         !doc.template && !locked ? button('saveTemplate','save-template') : '',
         !locked && doc.mode === 'canvas' ? button('applyTemplate','pick-template') : '',
         !doc.template && !locked && doc.id && doc.mode === 'canvas' && doc.layout ? button('design','design') + button('illustration','illustration') : '',
         doc.id ? (doc.template ? '' : `<a class="button" href="/api/v1/documents/${doc.id}/pdf">${tr('pdf')}</a>`) + button('versions','versions') : '',
         doc.template && issuable() && doc.status === 'draft' ? button('approveTemplate','approve-template') : '',
-        !doc.template && doc.id && doc.mode === 'flow' ? `<a class="button" href="/api/v1/documents/${doc.id}/docx">${tr('docx')}</a>` : '',
-        !doc.template && issuable() && doc.id && doc.status === 'draft' ? button('issue','issue') : '',
+        !locked ? `<span id="editor-docx" ${doc.mode==='flow'?'':'hidden'}>${button('docx','export-docx')}</span>` :
+          !doc.template && doc.id && doc.mode==='flow' ? `<a class="button" href="/api/v1/documents/${doc.id}/docx">${tr('docx')}</a>` : '',
+        !doc.template && doc.id && editable() && doc.status==='draft' ? button('submitReview','document-status:review') : '',
+        !doc.template && issuable() && doc.status==='review' ? button('approveDocument','document-status:approved') : '',
+        !doc.template && issuable() && ['review','approved'].includes(doc.status) ? button('returnDraft','document-status:draft') : '',
+        !doc.template && issuable() && doc.id && ['draft','approved'].includes(doc.status) ? button('issue','issue') : '',
         !doc.template && issuable() && editable() && doc.id && doc.status === 'draft' ? button('batch','batch') : '',
         issuable() && doc.status === 'issued' ? button('revoke','revoke') : '',
         locked ? '' : `<button class="primary" form="document-form">${tr('save')}</button>`
       ].join('')) + `<form id="document-form" class="editor">
         <div class="editor-meta"><span id="editor-version" class="status ${doc.status}">${tr(doc.status)}${doc.version ? ' · ' + tr('version') + ' ' + doc.version : ''}</span>
-          <span id="editor-save-state" role="status"></span><div id="editor-save-actions" class="actions" hidden></div>
-          <details class="editor-document-details"><summary>${tr('editorSettings')}</summary><div class="card editor-settings">${fields.join('')}</div></details></div>
+          <span id="editor-save-state" role="status"></span>${fields[3]}<div id="editor-save-actions" class="actions" hidden></div>
+          <details class="editor-document-details"><summary>${tr('editorSettings')}</summary><div class="card editor-settings">${fields.filter((_,index)=>index!==3).join('')}</div></details></div>
         <div class="paper-zone"><div id="${doc.mode==='canvas'?'studio':'flow-studio'}"></div></div></form><div id="history"></div>`;
       if (state.dirty || doc.id) saveStatus(state.dirty ? 0 : 'saved');
-      state.canvas = doc.mode==='canvas'
-        ? FormaStudio.mount(page.querySelector('#studio'),doc,state.lang,locked,markEdited,uploadDesignAsset,notice) : null;
-      state.flow = doc.mode==='flow'
-        ? FormaFlow.mount(page.querySelector('#flow-studio'),doc,state.lang,locked,markEdited,uploadDesignAsset,notice) : null;
+      if (!preserveEditorHistory) state.editorHistory = null;
+      let versioned=doc;
+      if (doc.content_json) {
+        const value=FormaPatch.legacy(FormaPatch.validate(JSON.parse(doc.content_json)));
+        versioned={...doc,[doc.mode==='canvas'?'layout':'rich']:value};
+      }
+      mountDocumentEditor(page.querySelector('.paper-zone'),versioned,locked);
       if (!locked) {
         const ai = await api('/ai/settings').catch(() => null);
         if (page.isConnected && ai) {
@@ -330,6 +355,7 @@ async function render() {
           const selected = selectedProvider(ai);
           page.querySelector('#document-form').insertAdjacentHTML('afterend',`<details class="editor-ai card"><summary>${tr('studioAi')}</summary><form id="canvas-ai-form" class="canvas-chat"><p class="muted">${tr('aiContext')}</p>
             <label>${tr('message')}<textarea name="message" rows="2" required maxlength="2000" placeholder="${tr('studioAsk')}"></textarea></label>
+            <p class="muted" data-editor-ai-status>${tr(ai.providers[selected].configured?'aiConnected':'aiMissing')}</p>
             <div class="actions"><label>${tr('aiProvider')}<select name="provider">
               ${options(providerOrder,selected,key => providerLabels[key])}</select></label>
               <button class="primary">${tr('send')}</button>${button('checkAi','check-ai')}</div>
@@ -415,15 +441,61 @@ async function render() {
   }
 }
 
-async function previewEditorPdf(payload) {
-  const response=await fetch('/api/v1/documents/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+async function previewEditorPdf(payload, endpoint) {
+  const response=endpoint?await fetch(endpoint):await fetch('/api/v1/documents/preview',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+  });
   if (!response.ok) throw Error((await response.json()).code??'error');
-  const url=URL.createObjectURL(await response.blob());
-  showDialog(tr('previewPdf'),`<iframe class="document-preview" src="${url}" title="${tr('previewPdf')}"></iframe>
+  const blob=await response.blob(),url=URL.createObjectURL(blob);
+  showDialog(tr('previewPdf'),`<div class="document-preview pdf-pages" aria-label="${tr('previewPdf')}" aria-busy="true"></div>
     <a class="button" href="${url}" target="_blank" rel="noopener">${tr('openedPreview')}</a>`);
   const dialog=document.querySelector('dialog');
   dialog.classList.add('preview-dialog');
-  dialog.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),1000),{once:true});
+  let loading, observer;
+  dialog.addEventListener('close',()=>{
+    observer?.disconnect();
+    loading?.destroy().catch(()=>{});
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  },{once:true});
+  const viewer=dialog.querySelector('.pdf-pages');
+  try {
+    const {getDocument,GlobalWorkerOptions}=await import('/vendor/pdf.min.mjs');
+    const data=await blob.arrayBuffer();
+    if (!dialog.open || !dialog.isConnected) return;
+    GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.mjs';
+    loading=getDocument({data,useSystemFonts:false,isEvalSupported:false});
+    const pdf=await loading.promise;
+    async function display(number, sheet) {
+      const page=await pdf.getPage(number);
+      const viewport=page.getViewport({scale:1});
+      const width=Math.min(viewport.width,viewer.clientWidth-24)*Math.min(devicePixelRatio,2);
+      const rendered=page.getViewport({scale:width/viewport.width});
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.ceil(rendered.width);
+      canvas.height=Math.ceil(rendered.height);
+      canvas.setAttribute('aria-label',tr('pages')+' '+number+' / '+pdf.numPages);
+      await page.render({canvas,viewport:rendered}).promise;
+      sheet.replaceChildren(canvas);
+    }
+    observer=new IntersectionObserver(entries=>{
+      for (const entry of entries) if (entry.isIntersecting) {
+        observer.unobserve(entry.target);
+        display(Number(entry.target.dataset.page),entry.target).catch(()=>{
+          if (dialog.open) entry.target.textContent=tr('error');
+        });
+      }
+    },{root:viewer,rootMargin:'250px'});
+    for (let number=1;number<=pdf.numPages;number++) {
+      const sheet=document.createElement('div');
+      sheet.className='pdf-sheet';
+      sheet.dataset.page=number;
+      viewer.append(sheet);
+      observer.observe(sheet);
+    }
+    viewer.setAttribute('aria-busy','false');
+  } catch {
+    if (dialog.open) viewer.textContent=tr('error');
+  }
 }
 
 function saveStatus(status) {
@@ -439,7 +511,33 @@ function saveStatus(status) {
   actions.hidden = !actions.innerHTML;
 }
 
-function markEdited() {
+function mountDocumentEditor(zone, doc, locked = false) {
+  state.flow?.destroy();
+  state.canvas=null;
+  state.flow=null;
+  const mount=document.createElement('div');
+  zone.replaceChildren(mount);
+  const restore = model => {
+    const value=FormaPatch.legacy(model), form=zone.closest('form');
+    form.elements.mode.value=model.mode;
+    mountDocumentEditor(zone,{...state.doc,mode:model.mode,layout:model.mode==='canvas'?value:null,
+      rich:model.mode==='flow'?value:null,rendered_layout:null,rendered_rich:null});
+    markEdited();
+  };
+  const mode=doc.mode;
+  const editor=mode==='canvas'?FormaStudio:FormaFlow;
+  const handle=editor.mount(mount,{...doc,orgLogo:state.editorLogo},state.lang,locked,markEdited,uploadDesignAsset,notice,state.editorHistory,restore);
+  if (mode==='canvas') state.canvas=handle;
+  else state.flow=handle;
+  state.editorHistory=handle.history;
+  const png=document.querySelector('#editor-png');
+  if (png) png.hidden=mode!=='canvas';
+  const docx=document.querySelector('#editor-docx');
+  if (docx) docx.hidden=mode!=='flow';
+}
+
+function markEdited(checkpoint) {
+  pendingCheckpoint=checkpoint??pendingCheckpoint;
   state.dirty = true;
   editSequence++;
   const form = document.querySelector('#document-form');
@@ -463,7 +561,7 @@ async function saveDocument(form, manual, copy = false) {
   if (!form.isConnected || (!manual && !state.dirty) || (conflictForm === form && !copy)) return;
   const current = state.doc;
   const sequence = editSequence;
-  const payload = documentPayload(form);
+  const payload = {...documentPayload(form),checkpoint:pendingCheckpoint??(manual?'manual':'autosave')};
   const key = copy ? null : current.id;
   saveStatus(1);
   const pending = api((current.template ? '/templates' : '/documents') + (key ? '/' + key : ''),key ? 'PATCH' : 'POST',payload);
@@ -473,8 +571,9 @@ async function saveDocument(form, manual, copy = false) {
     if (form.isConnected && state.doc === current) {
       state.doc = current.template ? {...saved,template:true} : saved;
       state.dirty = editSequence !== sequence;
+      if (!state.dirty) pendingCheckpoint=null;
       conflictForm = null;
-      if (!state.dirty && manual && !key) await render();
+      if (!state.dirty && manual && !key) await render(true);
       const heading=document.querySelector('.editor-page #page > .heading h1');
       if (heading) heading.textContent=saved.title;
       const badge = document.querySelector('#editor-version');
@@ -548,6 +647,30 @@ function showAiPreview(plan) {
   if (plan.document.layout) FormaStudio.mount(document.querySelector('#generated-canvas-preview'),plan.document,state.lang,true,() => {});
 }
 
+function showEditorProposal(message, proposal) {
+  showDialog(tr('studioAi'),`<p>${escape(message)}</p>
+    <div class="actions">
+      <button type="button" data-action="compare-ai:before" aria-pressed="false">${tr('beforeEdit')}</button>
+      <button type="button" data-action="compare-ai:after" aria-pressed="true">${tr('afterEdit')}</button>
+    </div><div id="ai-canvas-preview"></div>
+    <div class="actions">${button('applyChanges','apply-canvas-ai','primary')}${button('discardEdit','discard-ai')}</div>`);
+  proposal.preview=document.querySelector('#ai-canvas-preview');
+  state.canvasProposal=proposal;
+  renderProposal(proposal,false);
+  proposal.preview.closest('dialog').addEventListener('close',()=>proposal.reader?.destroy(),{once:true});
+}
+
+function renderProposal(proposal, before) {
+  proposal.reader?.destroy();
+  if (proposal.flow) {
+    const rich=before?JSON.parse(proposal.before):proposal.rich;
+    proposal.reader=FormaFlow.mount(proposal.preview,{rich},state.lang,true,()=>{});
+  } else {
+    const layout=before?JSON.parse(proposal.before):proposal.layout;
+    FormaStudio.mount(proposal.preview,{layout,preview_page:proposal.page},state.lang,true,()=>{});
+  }
+}
+
 function showDialog(title, content) {
   document.querySelector('dialog')?.remove();
   const dialog = document.createElement('dialog');
@@ -559,7 +682,7 @@ function showDialog(title, content) {
 
 root.addEventListener('click', async (event) => {
   const download = event.target.closest('a[href^="/api/v1/"]');
-  if (download && /\/(pdf|docx|zip)(?:\?|$)/.test(download.getAttribute('href')) && FormaFiles.name()) {
+  if (download && /\/(pdf|docx|png|zip)(?:\?|$)/.test(download.getAttribute('href')) && FormaFiles.name()) {
     event.preventDefault();
     try {
       const name = await FormaFiles.save(download.getAttribute('href'));
@@ -690,6 +813,29 @@ root.addEventListener('click', async (event) => {
       const plan = state.aiHistory.find((item) => item.id === key);
       showAiPreview(plan);
     }
+    if (action === 'export-png' || action === 'export-docx') {
+      const form=document.querySelector('#document-form');
+      if (!form.reportValidity()) return;
+      const destination=await FormaFiles.permittedFolder();
+      const format=action.slice(7);
+      const page=state.canvas?state.canvas.page()+1:1;
+      const response=await fetch('/api/v1/documents/export-'+format+'?page='+page,{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentPayload(form))
+      });
+      if (!response.ok) throw Error((await response.json()).code??'error');
+      const filename=format==='png'?'forma-page-'+page+'.png':'forma.docx';
+      const blob=await response.blob();
+      if (destination) {
+        const savedName=await FormaFiles.write(blob,filename,destination);
+        showDialog(tr('saved'),`<p>${escape(savedName)}</p>`);
+        return;
+      }
+      const link=document.createElement('a');
+      link.download=filename;
+      link.href=URL.createObjectURL(blob);
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    }
     if (action === 'preview-editor') {
       const form=document.querySelector('#document-form');
       if (!form.reportValidity()) return;
@@ -715,8 +861,7 @@ root.addEventListener('click', async (event) => {
     }
     if (action === 'clear-folder') { await FormaFiles.clear(); await render(); }
     if (action === 'compare-ai' && state.canvasProposal?.preview) {
-      const {preview, before, layout, page} = state.canvasProposal;
-      FormaStudio.mount(preview,{layout:key==='before'?JSON.parse(before):layout,preview_page:page},state.lang,true,()=>{});
+      renderProposal(state.canvasProposal,key==='before');
       control.parentElement.querySelectorAll('[data-action^="compare-ai:"]').forEach(button=>{
         button.setAttribute('aria-pressed',String(button===control));
       });
@@ -729,13 +874,14 @@ root.addEventListener('click', async (event) => {
       const proposal = state.canvasProposal;
       if (proposal.flow) {
         if (proposal.flow!==state.flow || JSON.stringify(state.flow.json())!==proposal.before) throw Error('studioChanged');
-        state.flow.replaceText(proposal.text);
+        state.flow.replace(proposal.rich);
       } else {
         if (proposal.studio !== state.canvas || proposal.before !== JSON.stringify(state.canvas())) throw Error('studioChanged');
         state.canvas.replace(proposal.layout);
       }
       document.querySelector('dialog')?.close();
       state.canvasProposal = null;
+      markEdited('ai');
     }
     if (action === 'ai-confirm') {
       const result = await api('/ai/plans/' + key + '/confirm','POST');
@@ -768,6 +914,17 @@ root.addEventListener('click', async (event) => {
       const result = await api('/imports/' + key + '/commit','POST');
       await render();
       showDialog(tr('import'), `<p>${tr('imported')} · ${number(result.imported)}</p>`);
+    }
+    if (action==='document-status') {
+      if (state.dirty) {
+        const form=document.querySelector('#document-form');
+        if (!form?.reportValidity()) return;
+        await saveDocument(form,true);
+        if (state.dirty) return;
+      }
+      const current=state.doc;
+      const updated=await api('/documents/'+current.id+'/status','POST',{version:current.version,status:key});
+      if (state.doc===current) {state.doc=updated;await render();}
     }
     if (action === 'issue' && !state.dirty) {
       const layout = typeof state.doc.layout === 'string' ? JSON.parse(state.doc.layout) : state.doc.layout;
@@ -853,13 +1010,14 @@ root.addEventListener('click', async (event) => {
     }
     if (action === 'versions') {
       state.history = await api((state.doc.template ? '/templates/' : '/documents/') + state.doc.id + '/versions');
-      showDialog(tr('versions'), state.history.map((item) => `<div class="document-row"><span class="row-title">${tr('version')} ${item.version}<small>${escape(item.created.slice(0, 10))}</small></span>
+      showDialog(tr('versions'), state.history.map((item) => `<div class="document-row"><span class="row-title">${tr('version')} ${item.version}<small>${escape(new Date(item.created).toLocaleString(state.lang))}${item.author?' · '+escape(item.author):''}${item.size?' · '+number(Math.ceil(item.size/1024))+' KB':''}</small></span>
         ${button('previewPdf','preview-version:' + item.version)}
         ${editable() && state.doc.status === 'draft' ? button('restore','restore:' + item.version) : ''}</div>`).join(''));
     }
     if (action === 'preview-version') {
       const snapshot = state.history.find(item => item.version === Number(key));
-      await previewEditorPdf(snapshot.document);
+      const endpoint=state.doc.template?null:'/api/v1/documents/'+state.doc.id+'/versions/'+snapshot.version+'/pdf';
+      await previewEditorPdf(snapshot.document,endpoint);
     }
     if (action === 'restore') {
       if (state.dirty && !confirm(tr('unsaved'))) return;
@@ -869,7 +1027,7 @@ root.addEventListener('click', async (event) => {
       const snapshot = state.history.find(item => item.version === Number(key));
       const current = state.doc;
       const restored = await api((current.template ? '/templates/' : '/documents/') + current.id,
-        'PATCH', {...snapshot.document, version:current.version});
+        'PATCH', {...snapshot.document, version:current.version,checkpoint:'restored'});
       if (state.doc !== current) return;
       state.doc = current.template ? {...restored,template:true} : restored;
       state.dirty = false;
@@ -1014,29 +1172,19 @@ root.addEventListener('submit', async (event) => {
       if (!state.gemini.providers[fields.provider].configured) throw Error('ai_unavailable');
       if (!studio) {
         const flow=state.flow;
-        const before=JSON.stringify(flow.json());
-        const result=await api('/ai/editor/text','POST',{...fields,body:flow.text()});
+        const rich=flow.json(), before=JSON.stringify(rich);
+        const result=await api('/ai/editor/text','POST',{...fields,rich,selection:flow.selected()});
         if (!form.isConnected) return;
-        state.canvasProposal = {flow,before,text:result.body};
-        showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>${result.changed
-          ? `<pre>${escape(result.body)}</pre>${button('applyChanges','apply-canvas-ai','primary')}` : ''}`);
+        if (result.changed) showEditorProposal(result.message,{flow,before,rich:result.rich});
+        else showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>`);
         return;
       }
       const layout = studio();
       const page = studio.page();
       const result = await api('/ai/editor','POST',{...fields,layout,page,selected_node_id:studio.selected()});
       if (!form.isConnected) return;
-      if (result.changed) {
-        showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>
-          <div class="actions">
-            <button type="button" data-action="compare-ai:before" aria-pressed="false">${tr('beforeEdit')}</button>
-            <button type="button" data-action="compare-ai:after" aria-pressed="true">${tr('afterEdit')}</button>
-          </div><div id="ai-canvas-preview"></div>
-          <div class="actions">${button('applyChanges','apply-canvas-ai','primary')}${button('discardEdit','discard-ai')}</div>`);
-        const preview = document.querySelector('#ai-canvas-preview');
-        state.canvasProposal = {studio,before:JSON.stringify(layout),layout:result.layout,page,preview};
-        FormaStudio.mount(preview,{layout:result.layout,preview_page:page},state.lang,true,()=>{});
-      } else showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>`);
+      if (result.changed) showEditorProposal(result.message,{studio,before:JSON.stringify(layout),layout:result.layout,page});
+      else showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>`);
     }
     if (form.id === 'ai-form') {
       const plan = await api('/ai/chat','POST',{...fields,document_id:state.aiTarget?.id});
@@ -1056,6 +1204,11 @@ root.addEventListener('input', (event) => {
   if (event.target.form?.id === 'document-form' && event.target.name && event.target.name !== 'mode') markEdited();
 });
 root.addEventListener('change', async (event) => {
+  if (event.target.form?.id==='canvas-ai-form' && event.target.name==='provider') {
+    event.target.form.querySelector('[data-editor-ai-status]').textContent=tr(
+      state.gemini.providers[event.target.value].configured?'aiConnected':'aiMissing'
+    );
+  }
   if (event.target.id === 'ai-provider') {
     const provider = event.target.value;
     localStorage.setItem('forma-ai-provider',provider);
@@ -1083,22 +1236,24 @@ root.addEventListener('change', async (event) => {
     if (selected===current) return;
     if (!confirm(tr('changeMode'))) { event.target.value=current; return; }
     let layout = null, rich = null;
+    const modeControl=event.target;
+    modeControl.value=current;
     try {
+      if (state.doc.id && (state.dirty || saveRequest)) {
+        pendingCheckpoint='mode';
+        await saveDocument(form,false);
+        if (!form.isConnected || state.dirty) return;
+      }
       if (selected === 'canvas') layout = FormaStudio.fromFlow(state.flow.json());
       else rich = FormaStudio.toFlow(state.canvas());
     } catch (error) {
-      event.target.value = current;
       notice(error);
       return;
     }
-    state.flow?.destroy();
-    state.flow=null;
+    modeControl.value=selected;
     const variant={...state.doc,...Object.fromEntries(new FormData(form)),body:'',layout,rich,rendered_rich:null,rendered_layout:null,formatted:false};
-    const zone=form.querySelector('.paper-zone');
-    const mount=document.createElement('div');
-    zone.replaceChildren(mount);
-    if (selected==='canvas') state.canvas=FormaStudio.mount(mount,variant,state.lang,false,markEdited,uploadDesignAsset,notice);
-    else {state.canvas=null;state.flow=FormaFlow.mount(mount,variant,state.lang,false,markEdited,uploadDesignAsset,notice);}
+    state.editorHistory.commit(FormaPatch.canonical(selected,layout??rich));
+    mountDocumentEditor(form.querySelector('.paper-zone'),variant);
     markEdited();
   }
   if (event.target.id === 'ui-theme') theme(event.target.value);

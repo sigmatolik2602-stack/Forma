@@ -1,92 +1,23 @@
 import { AlignmentType, HeadingLevel, ImageRun, PageBreak, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import { rgb } from 'pdf-lib';
-import { fail, scoped } from './core.js';
+import { scoped } from './core.js';
 import { readAsset } from './storage.js';
 
-const colorPattern=/^#[\da-f]{6}$/i;
-const aligns=['left','center','right','justify'];
-const blocks = new Set(['paragraph','heading','blockquote','bulletList','orderedList','listItem','hardBreak','horizontalRule','pageBreak','table','tableRow','tableCell','tableHeader','image','text']);
-const marks = new Set(['bold','italic','underline','strike','highlight','textStyle','code']);
-const children={
-  doc:['paragraph','heading','blockquote','bulletList','orderedList','horizontalRule','pageBreak','table','image'],
-  paragraph:['text','hardBreak'],heading:['text','hardBreak'],
-  blockquote:['paragraph','heading','bulletList','orderedList'],
-  bulletList:['listItem'],orderedList:['listItem'],
-  listItem:['paragraph','bulletList','orderedList','heading'],table:['tableRow'],
-  tableRow:['tableCell','tableHeader'],tableCell:['paragraph','heading','bulletList','orderedList'],tableHeader:['paragraph','heading','bulletList','orderedList'],
-};
 const pageSizes={a4:[595.28,841.89],letter:[612,792],a5:[419.53,595.28]};
+export { normalizeRich } from '../frontend/rich-model.js';
+import { allowedAssets, children } from '../frontend/rich-model.js';
+
 export function richPageSettings(attrs={}) {
   let [width,height]=pageSizes[attrs.pageSize]??pageSizes.a4;
   if(attrs.orientation==='landscape') [width,height]=[height,width];
   const margin={narrow:36,normal:55,wide:72}[attrs.margin]??55;
   return {width,height,margin};
 }
-const allowedAssets=/^\/api\/v1\/assets\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-const hue=s=>colorPattern.test(s??'')?s:null;
-const clamped=(n,min,max,fb)=>Number.isFinite(n)?Math.min(max,Math.max(min,n)):fb;
-
-export function normalizeRich(input, assertAsset=()=>{}) {
-  if (input==null) return null;
-  if (typeof input==='string') {
-    try { input=JSON.parse(input); }
-    catch { fail(422,'invalid_document_properties'); }
-  }
-  if (input?.type!=='doc') fail(422,'invalid_document_properties');
-  let count=0,textCount=0;
-  function node(raw,depth,parent) {
-    if (!raw||typeof raw!=='object'||depth>14||++count>6000) fail(422,'invalid_document_properties');
-    const type=raw.type;
-    if (depth===0 ? type!=='doc' : !blocks.has(type)||!children[parent]?.includes(type)) fail(422,'invalid_document_properties');
-    const a=raw.attrs??{},attrs={};
-    if (type==='doc') {
-      if (Object.hasOwn(pageSizes,a.pageSize)) attrs.pageSize=a.pageSize;
-      if (['portrait','landscape'].includes(a.orientation)) attrs.orientation=a.orientation;
-      if (['narrow','normal','wide'].includes(a.margin)) attrs.margin=a.margin;
-    }
-    if (type==='heading') attrs.level=Math.round(clamped(a.level,1,3,1));
-    if (['paragraph','heading'].includes(type)&&aligns.includes(a.textAlign)) attrs.textAlign=a.textAlign;
-    if (type==='orderedList') attrs.start=Math.round(clamped(a.start,1,10000,1));
-    if (['tableHeader','tableCell'].includes(type)) {
-      attrs.colspan=Math.round(clamped(a.colspan,1,12,1));
-      attrs.rowspan=1;
-      if (Array.isArray(a.colwidth)&&a.colwidth.length===attrs.colspan) attrs.colwidth=a.colwidth.map(width=>Math.round(clamped(width,25,900,100)));
-    }
-    if (type==='image') {
-      const match=typeof a.src==='string'&&a.src.match(allowedAssets);
-      if (!match) fail(422,'invalid_document_properties');
-      assertAsset(match[1]);
-      attrs.src=match[0];
-      if (typeof a.alt==='string') attrs.alt=a.alt.slice(0,180);
-      if (Number.isFinite(a.width)) attrs.width=clamped(a.width,24,700,480);
-    }
-    const output={type};
-    if (Object.keys(attrs).length) output.attrs=attrs;
-    if (type==='text') {
-      if (typeof raw.text!=='string'||!raw.text|| (textCount+=raw.text.length)>30000) fail(422,'invalid_document_properties');
-      output.text=raw.text;
-      if (Array.isArray(raw.marks)) output.marks=raw.marks.slice(0,8).filter(mark=>marks.has(mark?.type)).map(mark=>{
-        if (mark.type==='highlight') return {type:mark.type,attrs:{color:hue(mark.attrs?.color)??'#ffff00'}};
-        if (mark.type==='textStyle') {
-          const color=hue(mark.attrs?.color);
-          const points=Number.parseFloat(mark.attrs?.fontSize);
-          return {type:mark.type,attrs:{...(color?{color}:{}),...(points>=8&&points<=48?{fontSize:points+'pt'}:{})}};
-        }
-        return {type:mark.type};
-      });
-    }
-    if (Array.isArray(raw.content)&&children[type]) {
-      if (type==='table'&&raw.content.length>60 || type==='tableRow'&&raw.content.length>15) fail(422,'invalid_document_properties');
-      output.content=raw.content.map(child=>node(child,depth+1,type));
-    }
-    return output;
-  }
-  return node(input,0,null);
-}
+const inlineText=node=>node.type==='variable'?'{{'+node.attrs.key+'}}':node.text;
 
 export function richPlain(doc) {
   const plain=node=>{
-    if (node.type==='text') return node.text;
+    if (node.type==='text'||node.type==='variable') return inlineText(node);
     if (node.type==='hardBreak') return '\n';
     if (node.type==='pageBreak') return '\n[[page]]\n';
     const separator=node.type==='tableRow'?'\t':children[node.type]?.includes('paragraph')||['doc','table','bulletList','orderedList'].includes(node.type)?'\n':'';
@@ -126,7 +57,7 @@ export function replaceRich(doc,replace) {
       };
       for (const item of original) {
         if (item.type==='text') runs.push(item);
-        else {flush();content.push(item);}
+        else {flush();content.push(item.type==='variable'?{type:'text',text:replace(inlineText(item))}:item);}
       }
       flush();
       return {...node,content};
@@ -157,7 +88,7 @@ export async function richWord(store,org,doc) {
       if (item.type==='hardBreak') return new TextRun({break:1});
       const style=countStyle(item,base);
       const {highlight,size,color,...rest}=style;
-      return new TextRun({text:item.text,...rest,size:Math.round(size*2),color:color.slice(1),
+      return new TextRun({text:inlineText(item),...rest,size:Math.round(size*2),color:color.slice(1),
         ...(highlight?{shading:{type:ShadingType.CLEAR,fill:highlight.slice(1)}}:{})});
     });
     const alignment={left:AlignmentType.LEFT,center:AlignmentType.CENTER,right:AlignmentType.RIGHT,justify:AlignmentType.JUSTIFIED}[node.attrs?.textAlign];
@@ -243,7 +174,7 @@ export async function richPdf(pdf,store,org,doc,fonts) {
     for (const item of [...(prefix?[{type:'text',text:prefix}]:[]),...items]) {
       if (item.type==='hardBreak') {newline();continue;}
       const style=countStyle(item,base);
-      for (const piece of item.text.match(/\S+|\s+/g)??[]) place(piece,style);
+      for (const piece of inlineText(item).match(/\S+|\s+/g)??[]) place(piece,style);
     }
     newline();
     return rows;

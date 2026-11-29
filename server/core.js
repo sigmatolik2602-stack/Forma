@@ -44,7 +44,8 @@ export function openStore(path) {
   native.function('FORMA_FOLD', { deterministic: true }, fold);
   native.exec(readFileSync(join(root,'server/schema.sql'), 'utf8'));
   const columns = {
-    documents:{layout:'TEXT',rendered_layout:'TEXT',rich:'TEXT',rendered_rich:'TEXT',formatted:'INTEGER NOT NULL DEFAULT 0'},
+    documents:{content_json:'TEXT',layout:'TEXT',rendered_layout:'TEXT',rich:'TEXT',rendered_rich:'TEXT',formatted:'INTEGER NOT NULL DEFAULT 0'},
+    revisions:{author_id:'TEXT',reason:'TEXT'},
     people:{created:'TEXT'}, organizations:{lifecycle:"TEXT NOT NULL DEFAULT 'standard'",grace_until:'TEXT'},
     canvas_assets:{object_key:'TEXT',object_bytes:'INTEGER'},
     templates:{version:'INTEGER NOT NULL DEFAULT 1',status:"TEXT NOT NULL DEFAULT 'draft'"},

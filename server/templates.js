@@ -13,22 +13,16 @@ export const systemTemplates = [
 ];
 
 function referenceLayout(language,logo) {
-  const [title,subtitle,issued,recipient,details,director,signature]=reference[language];
+  const [title,subtitle,issued,,details,director]=reference[language];
   const el=(kind,x,y,width,height,extras={})=>({id:id(),kind,x,y,width,height,text:'',size:14,align:'L',color:'#111111',...extras});
   return {width:210,height:297,background:'#ffffff',pages:[],elements:[
-    el('frame',15,8,180,281),
-    el(logo?'image':'text',21,18,68,16,{slot:'logo',text:logo?'':'Atlas',asset_id:logo??null,size:25,bold:true}),
-    el('text',135,21,54,13,{text:'№ {{document.number}}\n{{document.date}}',size:8,align:'R'}),
-    el('line',21,36,168,2,{color:'#bbbbbb'}),
-    el('text',21,47,168,15,{text:title.toUpperCase(),size:24,align:'C',bold:true}),
-    el('text',21,63,168,11,{text:subtitle,size:12,align:'C'}),
-    el('text',21,77,168,10,{text:issued,size:11}),
-    el('text',21,89,168,15,{text:recipient,size:14,bold:true}),
-    el('text',21,107,168,105,{text:details,size:11}),
-    el('line',21,215,168,1,{color:'#bbbbbb'}),
-    el('text',21,222,89,14,{text:director,size:11,bold:true}),
-    el('signature',122,228,66,9,{text:signature,size:8}),
-    el('line',21,265,168,2,{color:'#bbbbbb'}),
+    el(logo?'image':'logo',20,18,40,16,{slot:'logo',asset_id:logo??null,size:22,bold:true}),
+    el('text',125,18,65,16,{text:'№ {{document.number}}\n{{document.date}}',size:10,align:'R'}),
+    el('line',20,37.5,170,1,{color:'#111111'}),
+    el('heading',20,50,170,12,{text:title.toUpperCase(),size:16,align:'C',bold:true}),
+    el('text',20,70,170,65,{text:issued+' {{person.full_name}}.\n'+subtitle+'\n\n'+details,size:12}),
+    el('signature',20,155,170,20,{text:director+' {{company.name}}   {{company.director}}',size:11}),
+    el('qr',165,252,25,25),
   ]};
 }
 

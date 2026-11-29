@@ -34,6 +34,20 @@ export async function storeAsset(store,user,source,format='image') {
   return {id:key,width:image.info.width,height:image.info.height};
 }
 
+export async function rasterPage(pdf, number) {
+  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const loading=getDocument({data:new Uint8Array(pdf),verbosity:0,useSystemFonts:false,isEvalSupported:false});
+  try {
+    const document=await loading.promise;
+    const page=await document.getPage(number);
+    const scale=300/72, viewport=page.getViewport({scale});
+    const {canvas}=document.canvasFactory.create(Math.ceil(viewport.width),Math.ceil(viewport.height));
+    await page.render({canvas,viewport}).promise;
+    return await sharp(canvas.toBuffer('image/png')).withMetadata({density:300}).png().toBuffer();
+  } catch { fail(422,'layout_import_failed'); }
+  finally {await loading.destroy();}
+}
+
 async function layoutFiles(data,format,limit=12) {
   if (!Buffer.isBuffer(data)||data.length>8_000_000) fail(422,'invalid_file');
   const directory=await mkdtemp(join(tmpdir(),'forma-layout-'));

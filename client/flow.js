@@ -1,3 +1,4 @@
+import * as patch from '../frontend/patch.js';
 import { Editor, Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
@@ -11,6 +12,13 @@ const pageBreak=Node.create({
   addKeyboardShortcuts(){return {'Mod-Enter':()=>this.editor.commands.insertContent({type:'pageBreak'})};},
   parseHTML(){return [{tag:'div[data-page-break]'}];},
   renderHTML(){return ['div',{'data-page-break':'','aria-label':'Page break'}];},
+});
+const variable=Node.create({
+  name:'variable',group:'inline',inline:true,atom:true,
+  addAttributes(){return {key:{default:'person.full_name'}};},
+  parseHTML(){return [{tag:'span[data-variable]',getAttrs:node=>({key:node.getAttribute('data-variable')})}];},
+  renderHTML({node}){return ['span',{'data-variable':node.attrs.key,class:'rich-variable'},'{{'+node.attrs.key+'}}'];},
+  renderText({node}){return '{{'+node.attrs.key+'}}';},
 });
 const localImage=Image.extend({
   addAttributes(){
@@ -54,7 +62,7 @@ function legacy(value,formatted) {
   return {type:'doc',content};
 }
 
-export function mount(container, doc, lang, locked, onEdit, upload, showError) {
+export function mount(container, doc, lang, locked, onEdit, upload, showError, shared, changeMode) {
   const tr=words[lang]??words.ru;
   const btn=(key)=>`<button type="button" data-flow="${key}" aria-label="${tr[key]}" title="${tr[key]}" class="flow-tool flow-${key}">${icons[key]??tr[key]}</button>`;
   const select=(key,options)=>`<label><span>${tr[key]}</span><select data-flow-select="${key}" aria-label="${tr[key]}">
@@ -70,7 +78,7 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError) {
       <div class="rich-tools">${['left','center','right','justify','bullet','number','quote'].map(btn).join('')}</div>
       <div class="rich-tools">${['table','rule','break'].map(btn).join('')}
         <label class="rich-upload">${tr.image}<input type="file" data-flow-upload accept="image/png,image/jpeg,image/svg+xml"></label>
-        ${select('variable',[['','—'],['person.full_name',tr.recipient],['company.name',tr.company],['document.date',tr.date],['document.number',tr.docNumber]])}
+        ${select('variable',[['','—'],['person.full_name',tr.recipient],['company.name',tr.company],['company.director','company.director'],['company.address','company.address'],['company.contacts','company.contacts'],['person.group','person.group'],['person.email','person.email'],['document.date',tr.date],['document.number',tr.docNumber]])}
       </div>
       <div class="rich-tools">${select('pageSize',[['a4','A4'],['letter','Letter'],['a5','A5']])}
         ${select('orientation',[['portrait',tr.portrait],['landscape',tr.landscape]])}
@@ -93,14 +101,43 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError) {
     }
   }
   updatePage();
+  const model = shared ?? patch.history(patch.canonical('flow',{...(content??legacy(doc.rendered??doc.body,doc.formatted)),attrs:setup}));
+  const snapshot = item => ({...item.getJSON(),attrs:{...setup}});
+  const commit = item => {
+    try {
+      if (model.commit(patch.canonical('flow',snapshot(item)))) onEdit();
+    } catch (error) {
+      const previous=patch.legacy(model.value);
+      Object.assign(setup,previous.attrs);
+      updatePage();
+      item.commands.setContent(previous,{emitUpdate:false});
+      showError?.(error);
+    }
+  };
+  const step = direction => {
+    if (!model.step(direction)) return;
+    const next=model.value;
+    if (next.mode!=='flow') {queueMicrotask(()=>changeMode(next));return;}
+    const value=patch.legacy(next);
+    Object.assign(setup,value.attrs);
+    updatePage();
+    editor.commands.setContent(value,{emitUpdate:false});
+    editor.commands.focus();
+    sync(editor);
+    onEdit();
+  };
+  const keys=Node.create({name:'formaHistoryKeys',addKeyboardShortcuts(){
+    return {'Mod-z':()=>{step('undo');return true;},'Mod-y':()=>{step('redo');return true;},
+      'Mod-Shift-z':()=>{step('redo');return true;}};
+  }});
   const editor=new Editor({
     element:container.querySelector('.rich-edit'),
-    extensions:[StarterKit.configure({link:false,codeBlock:false,heading:{levels:[1,2,3]}}),TableKit.configure({table:{resizable:false}}),
-      TextAlign.configure({types:['heading','paragraph']}),TextStyle,Color,FontSize,Highlight.configure({multicolor:true}),localImage,pageBreak],
+    extensions:[keys,StarterKit.configure({undoRedo:false,link:false,codeBlock:false,heading:{levels:[1,2,3]}}),TableKit.configure({table:{resizable:false}}),
+      TextAlign.configure({types:['heading','paragraph']}),TextStyle,Color,FontSize,Highlight.configure({multicolor:true}),localImage,pageBreak,variable],
     content:content??legacy(doc.rendered??doc.body,doc.formatted),
     editable:!locked,injectCSS:false,
     editorProps:{attributes:{'aria-label':tr.text,role:'textbox','aria-multiline':'true'}},
-    onUpdate:({editor})=>{sync(editor);onEdit();},
+    onUpdate:({editor})=>{commit(editor);sync(editor);},
     onSelectionUpdate:({editor})=>sync(editor),
   });
   function sync(item) {
@@ -121,13 +158,14 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError) {
     const key=event.target.closest('[data-flow]')?.dataset.flow;
     if (!key||locked) return;
     const run=editor.chain().focus();
-    if (['left','center','right','justify'].includes(key)) run.setTextAlign(key).run();
+    if (key==='undo'||key==='redo') {step(key);return;}
+    else if (['left','center','right','justify'].includes(key)) run.setTextAlign(key).run();
     else if (key==='table') run.insertTable({rows:3,cols:3,withHeaderRow:true}).run();
     else if (key==='break') run.insertContent({type:'pageBreak'}).run();
     else if (key==='clear') run.unsetAllMarks().clearNodes().run();
     else {
       const commands={bold:'toggleBold',italic:'toggleItalic',underline:'toggleUnderline',strike:'toggleStrike',bullet:'toggleBulletList',
-        number:'toggleOrderedList',quote:'toggleBlockquote',undo:'undo',redo:'redo',highlight:'toggleHighlight',rule:'setHorizontalRule',
+        number:'toggleOrderedList',quote:'toggleBlockquote',highlight:'toggleHighlight',rule:'setHorizontalRule',
         row:'addRowAfter',column:'addColumnAfter',removeRow:'deleteRow',removeColumn:'deleteColumn',removeTable:'deleteTable'};
       if (commands[key]) run[commands[key]]().run();
     }
@@ -136,7 +174,7 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError) {
   container.addEventListener('change',async event=>{
     if (locked) return;
     const target=event.target,key=target.dataset.flowSelect, value=target.value;
-    if (['pageSize','orientation','margin'].includes(key)) {setup[key]=value;updatePage();onEdit();return;}
+    if (['pageSize','orientation','margin'].includes(key)) {setup[key]=value;updatePage();commit(editor);return;}
     if (key==='format') {
       if(value==='p') editor.chain().focus().setParagraph().run();
       else editor.chain().focus().setHeading({level:Number(value)}).run();
@@ -146,7 +184,7 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError) {
       else editor.chain().focus().unsetFontSize().run();
     }
     if (key==='variable'&&value) {
-      editor.chain().focus().insertContent('{{'+value+'}}').run();target.value='';
+      editor.chain().focus().insertContent({type:'variable',attrs:{key:value}}).run();target.value='';
     }
     if (target.matches('[data-flow-color]')) editor.chain().focus().setColor(value).run();
     if (target.matches('[data-flow-upload]')&&target.files[0]) {
@@ -160,10 +198,13 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError) {
     }
   });
   return {
+    history:model,
     json:()=>({...editor.getJSON(),attrs:{...setup}}),
     text:()=>editor.getText({blockSeparator:'\n'}),
-    replaceText:value=>editor.commands.setContent(legacy(value,true),{emitUpdate:true}),
+    selected:()=>editor.state.doc.textBetween(editor.state.selection.from,editor.state.selection.to,'\n',' ').trim(),
+    replace:value=>editor.commands.setContent(value,{emitUpdate:true}),
     destroy:()=>editor.destroy(),
   };
 }
 window.FormaFlow={mount};
+window.FormaPatch=patch;
