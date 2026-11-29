@@ -420,8 +420,13 @@ async function render(preserveEditorHistory = false) {
           </div>`).join('')}</div></section>` : ''}`;
     } else if (state.route === 'license') {
       const data = await api('/license');
+      const billingNote={
+        ru:'Сейчас Forma Atlas работает бесплатно. Подключение оплаты запланировано.',
+        en:'Forma Atlas is currently free. Billing integration is planned.',
+        uz:'Forma Atlas hozir bepul. To‘lov tizimini ulash rejalashtirilgan.',
+      }[state.lang];
       page.innerHTML = heading(tr('license')) + `<dl class="card details"><dt>${tr('status')}</dt><dd>${tr(data.status)}</dd>
-        ${data.billing_enabled ? `<dt>${tr('expires')}</dt><dd>${escape(new Intl.DateTimeFormat(state.lang,{dateStyle:'long',timeZone:'Asia/Tashkent'}).format(new Date(data.status === 'grace' ? data.grace_until : data.expires_at)))}</dd>` : ''}</dl>`;
+        ${data.billing_enabled ? `<dt>${tr('expires')}</dt><dd>${escape(new Intl.DateTimeFormat(state.lang,{dateStyle:'long',timeZone:'Asia/Tashkent'}).format(new Date(data.status === 'grace' ? data.grace_until : data.expires_at)))}</dd>` : ''}</dl>` + (!data.billing_enabled ? `<p class="muted">${escape(billingNote)}</p>` : '');
     } else {
       const telegram = await api('/telegram');
       await FormaFiles.ready;
