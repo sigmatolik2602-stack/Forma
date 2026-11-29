@@ -151,7 +151,28 @@ window.FormaStudio = (() => {
     let smart = true;
     let safeArea = false;
     const chartId=element('line').id;
-    let zoom = 'fit';
+    let zoom=1, panX=0, panY=0, panDrag=null, spaceHeld=false, hand=false;
+    const fitLabel={ru:'Весь лист',en:'Fit page',uz:'Butun sahifa'}[lang]??'Fit page';
+    const handLabel={ru:'Рука',en:'Hand tool',uz:'Qo‘l asbobi'}[lang]??'Hand tool';
+    function updateView() {
+      const board=container.querySelector('.studio-board');
+      board.style.setProperty('--canvas-zoom',zoom);
+      board.style.setProperty('--canvas-pan-x',panX+'px');
+      board.style.setProperty('--canvas-pan-y',panY+'px');
+      container.querySelector('[data-studio-zoom-value]').textContent=Math.round(zoom*100)+'%';
+      container.querySelector('.studio-viewport').classList.toggle('studio-hand',hand||spaceHeld||Boolean(panDrag));
+      container.querySelector('[data-studio="hand"]').setAttribute('aria-pressed',String(hand));
+    }
+    function changeZoom(next,x,y) {
+      const viewport=container.querySelector('.studio-viewport').getBoundingClientRect();
+      const focalX=(x??viewport.left+viewport.width/2)-viewport.left-viewport.width/2;
+      const focalY=(y??viewport.top+viewport.height/2)-viewport.top-viewport.height/2;
+      const previous=zoom;
+      zoom=clamp(next,.25,8);
+      panX=focalX-(focalX-panX)*zoom/previous;
+      panY=focalY-(focalY-panY)*zoom/previous;
+      updateView();
+    }
     container.tabIndex = locked ? -1 : 0;
     const patch = window.FormaPatch;
     const model = shared ?? patch.history(patch.canonical('canvas',layout));
@@ -196,12 +217,19 @@ window.FormaStudio = (() => {
         }).join('')}</svg>`;
     }
     function redrawBoard() { container.querySelector('[data-board]').innerHTML=boardMarkup(); }
-    function duplicate(item) {
-      if (!item || item.locked || canvas.elements.length>=60) return;
-      const {id:old,...fields}=structuredClone(item);
-      const copied=element(item.kind,{...fields,slot:['logo','background'].includes(item.slot)?null:item.slot,
-        x:Math.min(canvas.width-item.width,item.x+5),y:Math.min(canvas.height-item.height,item.y+5)});
-      canvas.elements.push(copied); selected=copied.id;
+    function duplicateSelection() {
+      const items=movable();
+      if (!items.length || canvas.elements.length+items.length>60) return;
+      const box=bounds(items);
+      const dx=Math.min(5,canvas.width-box.right),dy=Math.min(5,canvas.height-box.bottom);
+      const copies=items.map(item=>{
+        const {id,...fields}=structuredClone(item);
+        return element(item.kind,{...fields,slot:['logo','background'].includes(item.slot)?null:item.slot,
+          x:item.x+dx,y:item.y+dy});
+      });
+      canvas.elements.push(...copies);
+      group=new Set(copies.slice(1).map(item=>item.id));
+      selected=copies[0].id;
     }
     function commit(before) {
       try {
@@ -223,9 +251,12 @@ window.FormaStudio = (() => {
         accept="image/png,image/jpeg,.svg,.pdf" data-studio-file="${slot}"></label>`;
       const active = selection();
       const transferLabel={ru:'На следующий лист',en:'Move to next page',uz:'Keyingi sahifaga'}[lang];
+      const layerLabels={ru:['На передний план','На задний план'],en:['Bring to front','Send to back'],uz:['Oldinga','Orqaga']}[lang];
+      const layerActions=action('front',layerLabels[0],!movable().length)+action('back',layerLabels[1],!movable().length);
       const groupActions=['left','center','right','top','middle','bottom','distribute-x','distribute-y'];
       const properties = active.length>1 ? `<p>${geometryWords[2]}: ${active.length}</p><div class="actions">
         ${groupActions.map((key,index)=>action('group:'+key,geometryWords[index+3],movable().length<(index>=6?3:2))).join('')}
+        ${action('duplicate',tools.duplicate,canvas.elements.length+movable().length>60||!movable().length)}${layerActions}
         ${action('move-next-page',transferLabel,movable().length!==active.length)}
         </div>` : e ? `
         <div class="studio-property-actions">
@@ -256,12 +287,16 @@ window.FormaStudio = (() => {
           ${e.fill ? action('no-fill',tools.noFill) : ''}` : ''}
         <label>${tools.opacity}<input type="range" min="0" max="1" step=".01" data-studio-field="opacity" value="${e.opacity ?? 1}"></label>
         ${action('duplicate',tools.duplicate,canvas.elements.length>=60)}${action('center',tools.center)}
-        ${action('raise',controls[4],canvas.elements.at(-1) === e)}${action('lower',controls[5],canvas.elements[0] === e)}${action('remove',label(7))}
+        ${layerActions}${action('raise',controls[4],canvas.elements.at(-1) === e)}${action('lower',controls[5],canvas.elements[0] === e)}${action('remove',label(7))}
         </fieldset>` : `<p class="muted">${tools.empty}</p>`;
       container.innerHTML = `<div class="studio-toolbar actions"><label>${label(8)}<select data-studio-page>${[layout,...layout.pages].map((_,index) =>
           `<option value="${index}" ${pageIndex === index ? 'selected' : ''}>${index+1}</option>`).join('')}</select></label>
-        <label>${tools.zoom}<select data-studio-zoom>${['fit','50','75','100','125','150','200'].map(level=>
-          `<option value="${level}" ${zoom===level?'selected':''}>${level==='fit'?tools.fit:level+'%'}</option>`).join('')}</select></label>
+        <div class="studio-view-tools" role="group" aria-label="${tools.zoom}">
+          <button type="button" data-studio="zoom-out" aria-label="${tools.zoom} −">−</button>
+          <output data-studio-zoom-value>100%</output>
+          <button type="button" data-studio="zoom-in" aria-label="${tools.zoom} +">+</button>
+          ${action('fit-view',fitLabel)}${action('hand',handLabel)}
+        </div>
         ${locked ? '' :
         kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:logo',controls[0],canvas.elements.length>=60) + action('add:heading',geometryWords[12],canvas.elements.length>=60) + action('add:variable_text',geometryWords[13],canvas.elements.length>=60) + action('add:stamp',geometryWords[14],canvas.elements.length>=60) + action('add:table',tableLabels[0],canvas.elements.length >= 60) + action('add:rectangle',tools.rectangle,canvas.elements.length >= 60) + action('add:ellipse',tools.ellipse,canvas.elements.length >= 60) +
         action('add-page',tableLabels[5],layout.pages.length >= 11) + action('remove-page',tableLabels[6],layout.pages.length===0) +
@@ -274,12 +309,13 @@ window.FormaStudio = (() => {
         <label><input type="checkbox" data-canvas-safe ${safeArea?'checked':''}>${pageWords[4]}</label>
         <label>${controls[2]}<input type="color" data-studio-field="background" value="${esc(canvas.background ?? '#ffffff')}"></label>` +
         `<label>${label(8)}<select data-studio-field="page">${isPreset ? '' : '<option selected>mm</option>'}${pageOptions}</select></label>`}</div>
-        <div class="studio-workspace"><div class="studio-viewport"><div class="studio-board" data-zoom="${zoom}">${locked?'':ruler(true)+ruler(false)}<svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
+        <div class="studio-workspace"><div class="studio-viewport"><div class="studio-board" style="--canvas-ratio:${canvas.width/canvas.height}">${locked?'':ruler(true)+ruler(false)}<svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
           ${boardMarkup()}
         </svg></div></div>${locked ? '' : `<div class="studio-inspector"><label>${controls[3]}<select data-studio-select>
           <option value="">—</option>${canvas.elements.slice().reverse().map(item => `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>
           ${esc(item.name || (item.slot === 'logo' ? controls[0] : item.slot === 'background' ? controls[1] : (item.text.split('\n')[0].slice(0,55) || item.kind)))}</option>`).join('')}
           </select></label><div class="studio-properties">${properties}</div></div>`}</div>`;
+      updateView();
     }
     function drawElement(e, active) {
       if (e.hidden) return '';
@@ -321,7 +357,14 @@ window.FormaStudio = (() => {
     }
     container.addEventListener('click', (event) => {
       const key = event.target.closest('[data-studio]')?.dataset.studio;
-      if (!key || locked) return;
+      if (!key) return;
+      if (key==='zoom-in'||key==='zoom-out') {
+        changeZoom(zoom*(key==='zoom-in'?1.25:.8));
+        return;
+      }
+      if (key==='fit-view') {zoom=1;panX=panY=0;updateView();return;}
+      if (key==='hand') {hand=!hand;updateView();return;}
+      if (locked) return;
       if (key === 'undo' || key === 'redo') {
         if (!model.step(key)) return;
         const next=model.value;
@@ -391,7 +434,12 @@ window.FormaStudio = (() => {
           if (key==='lock') item.locked=!item.locked;
           else item.hidden=!item.hidden;
         } else if (key === 'duplicate') {
-          duplicate(current());
+          duplicateSelection();
+        } else if (key === 'front' || key === 'back') {
+          const ids=new Set(movable().map(item=>item.id));
+          const moved=canvas.elements.filter(item=>ids.has(item.id));
+          const remaining=canvas.elements.filter(item=>!ids.has(item.id));
+          canvas.elements=key==='front'?[...remaining,...moved]:[...moved,...remaining];
         } else if (key === 'remove-mark') {
           current().mark_asset_id=null;
         } else if (key === 'no-fill') {
@@ -432,11 +480,7 @@ window.FormaStudio = (() => {
       if (event.target.matches('[data-canvas-safe]')) { safeArea=event.target.checked; redrawBoard(); return; }
       if (event.target.matches('[data-canvas-grid]')) { grid=Number(event.target.value); redrawBoard(); return; }
       if (event.target.matches('[data-canvas-guides]')) { smart=event.target.checked; redrawBoard(); return; }
-      if (event.target.matches('[data-studio-zoom]')) {
-        zoom=event.target.value;
-        container.querySelector('.studio-board').dataset.zoom=zoom;
-        return;
-      }
+
       if (event.target.matches('[data-studio-select]')) {
         group.clear();
         selected = event.target.value;
@@ -445,6 +489,7 @@ window.FormaStudio = (() => {
       }
       if (event.target.matches('[data-studio-page]')) {
         pageIndex = Number(event.target.value);
+        zoom=1;panX=panY=0;
         group.clear();
         selected = null;
         draw();
@@ -551,7 +596,21 @@ window.FormaStudio = (() => {
       }
       return best;
     }
+    container.addEventListener('wheel',event=>{
+      if (!event.target.closest('.studio-viewport') || !(event.ctrlKey||event.metaKey)) return;
+      event.preventDefault();
+      changeZoom(zoom*Math.exp(-event.deltaY*.003),event.clientX,event.clientY);
+    },{passive:false});
     container.addEventListener('pointerdown',event=>{
+      if (event.target.closest('.studio-viewport') &&
+          (event.button===1 || (event.button===0 && (spaceHeld||hand)))) {
+        event.preventDefault();
+        container.focus({preventScroll:true});
+        panDrag={id:event.pointerId,x:event.clientX-panX,y:event.clientY-panY};
+        container.setPointerCapture(event.pointerId);
+        updateView();
+        return;
+      }
       const svg=event.target.closest('[data-board]');
       if (locked || event.button!==0 || !svg) return;
       const hit=event.target.closest('[data-element]');
@@ -589,6 +648,10 @@ window.FormaStudio = (() => {
       draw();
     });
     container.addEventListener('pointermove',event=>{
+      if (panDrag?.id===event.pointerId) {
+        panX=event.clientX-panDrag.x;panY=event.clientY-panDrag.y;
+        updateView();return;
+      }
       if (drag?.id!==event.pointerId) return;
       const x=(event.clientX-drag.rect.left)*drag.scale,y=(event.clientY-drag.rect.top)*drag.scale;
       if (drag.marquee) {
@@ -638,6 +701,7 @@ window.FormaStudio = (() => {
       redrawBoard();
     });
     function endDrag(event) {
+      if (panDrag?.id===event.pointerId) {panDrag=null;updateView();return;}
       if (drag?.id!==event.pointerId) return;
       if (drag.marquee) {
         if (marquee && event.type!=='pointercancel') {
@@ -656,7 +720,9 @@ window.FormaStudio = (() => {
       container.querySelector('textarea[data-studio-field="text"]')?.focus();
     });
     container.addEventListener('keydown',event=>{
-      if (locked || event.target.closest('input, textarea, select, button')) return;
+      if (event.target.closest('input, textarea, select, button')) return;
+      if (event.code==='Space') {event.preventDefault();spaceHeld=true;updateView();return;}
+      if (locked) return;
       const modifier=event.metaKey||event.ctrlKey, key=event.key.toLowerCase();
       if (modifier&&(key==='z'||key==='y')) {
         event.preventDefault();
@@ -686,6 +752,12 @@ window.FormaStudio = (() => {
         commit(before);
         draw();
       }
+    });
+    container.addEventListener('keyup',event=>{
+      if (event.code==='Space' && spaceHeld) {spaceHeld=false;updateView();}
+    });
+    container.addEventListener('focusout',event=>{
+      if (spaceHeld && !container.contains(event.relatedTarget)) {spaceHeld=false;updateView();}
     });
     container.addEventListener('pointerup',endDrag);
     container.addEventListener('pointercancel',endDrag);

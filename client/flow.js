@@ -1,3 +1,4 @@
+import { CellSelection } from '@tiptap/pm/tables';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 let flowPaperSequence = 0;
@@ -67,7 +68,13 @@ function legacy(value,formatted) {
 }
 
 export function mount(container, doc, lang, locked, onEdit, upload, showError, shared, changeMode) {
-  const tr=words[lang]??words.ru;
+  const toolLabels={
+    ru:['Строка выше','Столбец слева','Строка заголовков','Объединить по горизонтали','Разделить ячейку','Ширина изображения'],
+    en:['Row above','Column left','Header row','Merge across row','Split cell','Image width'],
+    uz:['Yuqoriga qator','Chapga ustun','Sarlavha qatori','Qatorda birlashtirish','Katakni bo‘lish','Rasm eni'],
+  }[lang]??['Row above','Column left','Header row','Merge across row','Split cell','Image width'];
+  const extraKeys=['rowAbove','columnLeft','headerRow','mergeAcross','splitCell','imageWidth'];
+  const tr={...(words[lang]??words.ru),...Object.fromEntries(extraKeys.map((key,index)=>[key,toolLabels[index]]))};
   const btn=(key)=>`<button type="button" data-flow="${key}" aria-label="${tr[key]}" title="${tr[key]}" class="flow-tool flow-${key}">${icons[key]??tr[key]}</button>`;
   const select=(key,options)=>`<label><span>${tr[key]}</span><select data-flow-select="${key}" aria-label="${tr[key]}">
     ${options.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label>`;
@@ -94,7 +101,10 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
         ${select('orientation',[['portrait',tr.portrait],['landscape',tr.landscape]])}
         ${select('margin',[['narrow',tr.narrow],['normal',tr.normal],['wide',tr.wide]])}
         <label><input type="checkbox" data-flow-page-view checked> ${pageViewLabel}</label></div></details>
-      <div class="rich-tools rich-table-tools" hidden>${['row','column','removeRow','removeColumn','removeTable'].map(btn).join('')}</div>
+      <div class="rich-tools rich-table-tools" hidden>${['rowAbove','row','columnLeft','column','headerRow','mergeAcross','splitCell','removeRow','removeColumn','removeTable'].map(btn).join('')}</div>
+      <div class="rich-tools rich-image-tools" hidden>
+        <label>${tr.imageWidth}<input type="number" min="24" max="700" step="1" data-flow-image-width> px</label>
+      </div>
     </div>`}
     <div class="rich-scroll"><article class="rich-paper"><div class="rich-edit"></div></article></div>
     <output class="rich-status"></output>`;
@@ -296,6 +306,14 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
     const table=container.querySelector('.rich-table-tools');
     if (!table) return;
     table.hidden=!item.isActive('table');
+    const selection=item.state.selection;
+    const horizontal=selection instanceof CellSelection &&
+      selection.$anchorCell.start()===selection.$headCell.start() && selection.$anchorCell.pos!==selection.$headCell.pos;
+    table.querySelector('[data-flow="mergeAcross"]').disabled=!horizontal;
+    table.querySelector('[data-flow="splitCell"]').disabled=!item.can().splitCell();
+    const imageTools=container.querySelector('.rich-image-tools');
+    imageTools.hidden=!item.isActive('image');
+    if (!imageTools.hidden) imageTools.querySelector('input').value=item.getAttributes('image').width??480;
     const checks={bold:'bold',italic:'italic',underline:'underline',strike:'strike',bullet:'bulletList',number:'orderedList',quote:'blockquote',highlight:'highlight'};
     for (const [key,mark] of Object.entries(checks)) container.querySelector(`[data-flow="${key}"]`).setAttribute('aria-pressed',String(item.isActive(mark)));
     container.querySelector('[data-flow-select="format"]').value=item.isActive('heading')?String(item.getAttributes('heading').level):'p';
@@ -312,11 +330,13 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
     else if (['left','center','right','justify'].includes(key)) run.setTextAlign(key).run();
     else if (key==='table') run.insertTable({rows:3,cols:3,withHeaderRow:true}).run();
     else if (key==='break') run.insertContent({type:'pageBreak'}).run();
+    else if (key==='mergeAcross') run.mergeCells().run();
     else if (key==='clear') run.unsetAllMarks().clearNodes().run();
     else {
       const commands={bold:'toggleBold',italic:'toggleItalic',underline:'toggleUnderline',strike:'toggleStrike',bullet:'toggleBulletList',
         number:'toggleOrderedList',quote:'toggleBlockquote',highlight:'toggleHighlight',rule:'setHorizontalRule',
-        row:'addRowAfter',column:'addColumnAfter',removeRow:'deleteRow',removeColumn:'deleteColumn',removeTable:'deleteTable'};
+        row:'addRowAfter',rowAbove:'addRowBefore',column:'addColumnAfter',columnLeft:'addColumnBefore',
+        headerRow:'toggleHeaderRow',splitCell:'splitCell',removeRow:'deleteRow',removeColumn:'deleteColumn',removeTable:'deleteTable'};
       if (commands[key]) run[commands[key]]().run();
     }
     sync(editor);
@@ -336,13 +356,27 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
     if (key==='variable'&&value) {
       editor.chain().focus().insertContent({type:'variable',attrs:{key:value}}).run();target.value='';
     }
+    if (target.matches('[data-flow-image-width]') && target.checkValidity() && target.value && editor.isActive('image')) {
+      editor.chain().focus().updateAttributes('image',{width:target.valueAsNumber}).run();
+    }
     if (target.matches('[data-flow-color]')) editor.chain().focus().setColor(value).run();
     if (target.matches('[data-flow-upload]')&&target.files[0]) {
       const file=target.files[0];
       target.disabled=true;
       try {
         const uploaded=await upload(file,file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg')?'svg':'image');
-        if (!editor.isDestroyed) editor.chain().focus().setImage({src:'/api/v1/assets/'+uploaded.id,width:Math.min(480,uploaded.width),alt:file.name.slice(0,180)}).run();
+        if (editor.isDestroyed) return;
+        const image={type:'image',attrs:{src:'/api/v1/assets/'+uploaded.id,width:Math.min(480,uploaded.width),alt:file.name.slice(0,180)}};
+        const selection=editor.state.selection;
+        const anchor=selection instanceof CellSelection?selection.$anchorCell:selection.$from;
+        const run=editor.chain().focus();
+        for (let depth=anchor.depth;depth>0;depth--) {
+          if (anchor.node(depth).type.name==='table') {
+            run.insertContentAt(anchor.after(depth),image).run();
+            return;
+          }
+        }
+        run.insertContent(image).run();
       } catch(error) {showError(error);}
       finally {target.disabled=false;target.value='';}
     }

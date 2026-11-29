@@ -181,3 +181,44 @@ dialog .document-row button { white-space: normal; }
 .rich-menu[open] { flex-basis: 100%; }
 .rich-menu[open] summary { display: list-item; width: fit-content; }
 .rich-menu .rich-tools { padding-top: 8px; border: 0; }
+.rich-image-tools input[type=number] { width: 5rem; }
+.tiptap img.ProseMirror-selectednode { outline: 2px solid #2563eb; outline-offset: 3px; }
+
+.editor-page .studio-workspace { grid-template-columns: minmax(0, 1fr) minmax(185px, 248px); }
+.studio-workspace .studio-viewport {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+  height: max(230px, calc(100dvh - 315px));
+  min-height: 0;
+  max-height: none;
+  touch-action: none;
+}
+.studio-viewport .studio-board {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(min(100cqw - 24px, (100cqh - 24px) * var(--canvas-ratio)) * var(--canvas-zoom));
+  max-width: none;
+  margin: 0;
+  transform: translate(calc(-50% + var(--canvas-pan-x)), calc(-50% + var(--canvas-pan-y)));
+}
+.studio-workspace:has(.studio-viewport:only-child) { grid-template-columns: minmax(0, 1fr); }
+.studio-view-tools { display: flex; gap: 4px; align-items: center; }
+.studio-view-tools output { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.studio-view-tools button[aria-pressed=true] { background: #e0eaff; color: #103bba; }
+.studio-viewport.studio-hand, .studio-viewport.studio-hand [data-element] { cursor: grab; }
+.studio-viewport.studio-hand:active, .studio-viewport.studio-hand:active [data-element] { cursor: grabbing; }
+@media (max-width: 760px) {
+  .editor-page .studio-workspace { grid-template-columns: minmax(0, 1fr); }
+  .editor-page .studio-toolbar { max-height: 25dvh; overflow-y: auto; }
+  .editor-page .studio-inspector { max-height: 38dvh; }
+}
+.editor-page .studio-toolbar {
+  max-height: min(155px, 24dvh);
+  overflow: auto;
+  align-content: start;
+  scrollbar-gutter: stable;
+}
+.editor-page .studio-toolbar label, .editor-page .studio-inspector label { min-width: 0; }
+.editor-page .studio-toolbar input[type=file] { max-width: min(12rem, 65vw); }
