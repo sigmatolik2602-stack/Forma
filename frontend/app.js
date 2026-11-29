@@ -66,11 +66,11 @@ const words = {
 };
 
 const workflowWords = {
-  ru:{editorHome:'К документам', editorSettings:'Параметры документа', canvasMode:'Холст с точным расположением', flowMode:'Текстовый документ', previewPdf:'Предпросмотр PDF', openedPreview:'Открыть PDF', changeMode:'При смене режима сохранится текст. Расположение объектов и форматирование могут измениться. Продолжить?', checkAi:'Проверить AI', aiReady:'Модель ответила', ai_unexpected_response:'Модель ответила в неожиданном формате. Попробуйте другую модель.', newTemplate:'Пустой шаблон', applyTemplate:'Применить шаблон', templateChanges:'Шаблон заменит макет целиком. Изменения можно отменить.', create_template:'Сохранить новый шаблон', aiAuto:'По команде', aiCanvas:'Редактируемый макет', aiOutput:'Что создать', aiPromptExample:'Например: создай сертификат Atlas с синей рамкой, полем имени и подписью', openrouterSettings:'Подключение OpenRouter', ai_connection_failed:'Сервер не смог подключиться к провайдеру.', ai_key_format:'Проверьте формат ключа.', ai_key_rejected:'Провайдер не авторизовал этот ключ.', ai_provider_forbidden:'Провайдер запретил доступ. Проверьте настройки аккаунта и доступ к модели.', ai_model_unavailable:'Модель недоступна. Проверьте её название.', ai_rate_limited:'Провайдер ограничил запросы. Повторите позже.', ai_credit_required:'Провайдер требует пополнения баланса или бесплатную модель.', ai_request_rejected:'Модель отклонила параметры запроса.', firstSetup:'Создать владельца Atlas', setupHint:'Это первый запуск. Установите свой email и пароль от 12 символов.', invalid_account:'Проверьте адрес и используйте пароль от 12 символов.', studioAi:'AI в редакторе', studioAsk:'Например: сделай заголовок крупнее и измени цвет фона', applyChanges:'Применить изменения', ai_layout_invalid:'Модель предложила изменения за границами страницы. Уточните команду.', studioChanged:'Макет изменился. Отправьте команду повторно.', nvidiaSettings:'Подключение NVIDIA', aiProvider:'Модель для команды', aiConnected:'Подключено', aiMissing:'Нужен ключ API выбранного провайдера.', ai_key_or_model_rejected:'Провайдер отклонил ключ или модель.', geminiSettings:'Подключение Gemini', geminiKey:'Ключ Gemini API', geminiModel:'Модель', geminiReady:'Gemini подключён', geminiMissing:'Для команд нужен ключ Gemini API.', gemini_key_or_model_rejected:'Gemini отклонил ключ или модель.', ai_credentials_unavailable:'Не удалось получить сохранённый ключ Gemini.', exportFolder:'Папка сохранения', chooseFolder:'Выбрать папку', resetFolder:'Сбросить папку', browserDownloads:'Используется папка загрузок браузера.', folder_permission:'Разрешите запись в папку сохранения.', find_documents:'Найденные документы', find_people:'Найденные люди', add_person:'Добавить человека', export:'Сохранить файл', needsExact:'Укажите точное название или номер документа.', commandSaved:'Действие выполнено', illustration:'AI-иллюстрация', decorative_image_required:'Опишите декоративную иллюстрацию без подписи или печати.', preserveLayout:'Сохранить вёрстку', importText:'Извлечь редактируемый текст', layoutNotice:'Страницы сохраняются как фон. Поверх них можно добавлять таблицы, текст и QR.', layout_import_failed:'Не удалось восстановить вёрстку файла.', layout_converter_unavailable:'Конвертер DOCX недоступен.', pages:'Страницы', free:'Бесплатный доступ', editPerson:'Открыть карточку', sorting:'Сортировка', newest:'Сначала новые', byName:'По имени', byGroup:'По группе', manageTemplate:'Открыть шаблон', duplicate:'Дублировать', approveTemplate:'Утвердить шаблон', approved:'Утверждён', trial:'Пробная', grace:'Льготный период', archived:'Архивирована', organization:'Организация', director:'Руководитель', address:'Адрес', contacts:'Контакты', prefix:'Префикс номера', logo:'Логотип', users:'Пользователи', role:'Роль', owner:'Владелец', adminRole:'Администратор', editor:'Редактор', approver:'Согласующий', viewer:'Наблюдатель', revokeSessions:'Завершить сеансы', batchGroups:'Группы, по одной на строку', batchOverrides:'Даты по группам (Группа=ГГГГ-ММ-ДД)', batchDate:'Общая дата документа', batchAmount:'Сумма договора', resumeBatch:'Возобновить', formatText:'Форматирование', heading1:'Заголовок', heading2:'Подзаголовок', bullets:'Список', quote:'Цитата', pageBreak:'Разрыв страницы', design:'Варианты дизайна', variation:'Вариант', favorites:'Избранные шаблоны', favorite:'В избранное', unfavorite:'Убрать из избранного', filter:'Применить', category:'Категория', sheet:'Лист', importSkip:'Пропускать дубликаты', downloadErrors:'Скачать ошибки', aiHistory:'История AI', aiEdit:'Доработать через AI', aiContext:'Текст черновика будет передан настроенному AI-провайдеру.', telegramLink:'Привязать Telegram', telegramUnlink:'Отвязать Telegram', telegramOpen:'Открыть Telegram', automation:'Автоматизация', ruleTest:'Проверить правило', enable:'Включить', disable:'Выключить', runs:'Журнал запусков', onPerson:'При добавлении человека подготовить черновик из шаблона', allGroups:'Все группы', admin:'Панель владельца', docx:'Скачать DOCX', importDocx:'Импорт DOCX / HTML / PDF', docxNotice:'Будет импортирован текст. Макет и изображения не переносятся.', ai:'Forma AI', saveTemplate:'В шаблоны', batch:'Массовый выпуск', batches:'Партии', message:'Команда', send:'Подготовить', confirm:'Подтвердить',
+  ru:{editorHome:'К документам', editorSettings:'Параметры документа', canvasMode:'Холст с точным расположением', flowMode:'Текстовый документ', previewPdf:'Предпросмотр PDF', openedPreview:'Открыть PDF', changeMode:'При смене режима документ будет преобразован. Декоративные элементы могут исчезнуть, а расположение и оформление измениться. Продолжить?', checkAi:'Проверить AI', aiReady:'Модель ответила', ai_unexpected_response:'Модель ответила в неожиданном формате. Попробуйте другую модель.', newTemplate:'Пустой шаблон', applyTemplate:'Применить шаблон', templateChanges:'Шаблон заменит макет целиком. Изменения можно отменить.', create_template:'Сохранить новый шаблон', aiAuto:'По команде', aiCanvas:'Редактируемый макет', aiOutput:'Что создать', aiPromptExample:'Например: создай сертификат Atlas с синей рамкой, полем имени и подписью', openrouterSettings:'Подключение OpenRouter', ai_connection_failed:'Сервер не смог подключиться к провайдеру.', ai_key_format:'Проверьте формат ключа.', ai_key_rejected:'Провайдер не авторизовал этот ключ.', ai_provider_forbidden:'Провайдер запретил доступ. Проверьте настройки аккаунта и доступ к модели.', ai_model_unavailable:'Модель недоступна. Проверьте её название.', ai_rate_limited:'Провайдер ограничил запросы. Повторите позже.', ai_credit_required:'Провайдер требует пополнения баланса или бесплатную модель.', ai_request_rejected:'Модель отклонила параметры запроса.', firstSetup:'Создать владельца Atlas', setupHint:'Это первый запуск. Установите свой email и пароль от 12 символов.', invalid_account:'Проверьте адрес и используйте пароль от 12 символов.', studioAi:'AI в редакторе', studioAsk:'Например: сделай заголовок крупнее и измени цвет фона', applyChanges:'Применить изменения', ai_layout_invalid:'Модель предложила изменения за границами страницы. Уточните команду.', studioChanged:'Макет изменился. Отправьте команду повторно.', nvidiaSettings:'Подключение NVIDIA', aiProvider:'Модель для команды', aiConnected:'Подключено', aiMissing:'Нужен ключ API выбранного провайдера.', ai_key_or_model_rejected:'Провайдер отклонил ключ или модель.', geminiSettings:'Подключение Gemini', geminiKey:'Ключ Gemini API', geminiModel:'Модель', geminiReady:'Gemini подключён', geminiMissing:'Для команд нужен ключ Gemini API.', gemini_key_or_model_rejected:'Gemini отклонил ключ или модель.', ai_credentials_unavailable:'Не удалось получить сохранённый ключ Gemini.', exportFolder:'Папка сохранения', chooseFolder:'Выбрать папку', resetFolder:'Сбросить папку', browserDownloads:'Используется папка загрузок браузера.', folder_permission:'Разрешите запись в папку сохранения.', find_documents:'Найденные документы', find_people:'Найденные люди', add_person:'Добавить человека', export:'Сохранить файл', needsExact:'Укажите точное название или номер документа.', commandSaved:'Действие выполнено', illustration:'AI-иллюстрация', decorative_image_required:'Опишите декоративную иллюстрацию без подписи или печати.', preserveLayout:'Сохранить вёрстку', importText:'Извлечь редактируемый текст', layoutNotice:'Страницы сохраняются как фон. Поверх них можно добавлять таблицы, текст и QR.', layout_import_failed:'Не удалось восстановить вёрстку файла.', layout_converter_unavailable:'Конвертер DOCX недоступен.', pages:'Страницы', free:'Бесплатный доступ', editPerson:'Открыть карточку', sorting:'Сортировка', newest:'Сначала новые', byName:'По имени', byGroup:'По группе', manageTemplate:'Открыть шаблон', duplicate:'Дублировать', approveTemplate:'Утвердить шаблон', approved:'Утверждён', trial:'Пробная', grace:'Льготный период', archived:'Архивирована', organization:'Организация', director:'Руководитель', address:'Адрес', contacts:'Контакты', prefix:'Префикс номера', logo:'Логотип', users:'Пользователи', role:'Роль', owner:'Владелец', adminRole:'Администратор', editor:'Редактор', approver:'Согласующий', viewer:'Наблюдатель', revokeSessions:'Завершить сеансы', batchGroups:'Группы, по одной на строку', batchOverrides:'Даты по группам (Группа=ГГГГ-ММ-ДД)', batchDate:'Общая дата документа', batchAmount:'Сумма договора', resumeBatch:'Возобновить', formatText:'Форматирование', heading1:'Заголовок', heading2:'Подзаголовок', bullets:'Список', quote:'Цитата', pageBreak:'Разрыв страницы', design:'Варианты дизайна', variation:'Вариант', favorites:'Избранные шаблоны', favorite:'В избранное', unfavorite:'Убрать из избранного', filter:'Применить', category:'Категория', sheet:'Лист', importSkip:'Пропускать дубликаты', downloadErrors:'Скачать ошибки', aiHistory:'История AI', aiEdit:'Доработать через AI', aiContext:'Текст черновика будет передан настроенному AI-провайдеру.', telegramLink:'Привязать Telegram', telegramUnlink:'Отвязать Telegram', telegramOpen:'Открыть Telegram', automation:'Автоматизация', ruleTest:'Проверить правило', enable:'Включить', disable:'Выключить', runs:'Журнал запусков', onPerson:'При добавлении человека подготовить черновик из шаблона', allGroups:'Все группы', admin:'Панель владельца', docx:'Скачать DOCX', importDocx:'Импорт DOCX / HTML / PDF', docxNotice:'Будет импортирован текст. Макет и изображения не переносятся.', ai:'Forma AI', saveTemplate:'В шаблоны', batch:'Массовый выпуск', batches:'Партии', message:'Команда', send:'Подготовить', confirm:'Подтвердить',
       ai_unavailable:'Gemini недоступен. Можно продолжить в ручном редакторе.', empty_group:'В этой группе нет людей.',
       group_required:'Укажите группу.', queued:'В очереди', completed:'Завершена', cancelled:'Отменена', blocked:'Заблокирована',
       pending:'Ожидают', zip:'Скачать ZIP', refresh:'Обновить'},
-  en:{editorHome:'Back to documents', editorSettings:'Document settings', canvasMode:'Fixed layout canvas', flowMode:'Text document', previewPdf:'Preview PDF', openedPreview:'Open PDF', changeMode:'Changing modes keeps the text. Formatting and object placement may change. Continue?', checkAi:'Test AI', aiReady:'Model responded', ai_unexpected_response:'The model returned an unexpected format. Try another model.', newTemplate:'Blank template', applyTemplate:'Apply template', templateChanges:'The template replaces the layout. You can undo this change.', create_template:'Save new template', aiAuto:'From the command', aiCanvas:'Editable layout', aiOutput:'Output', aiPromptExample:'For example: create an Atlas certificate with a blue frame, a name field and a signature line', openrouterSettings:'OpenRouter connection', ai_connection_failed:'The server could not connect to the provider.', ai_key_format:'Check the key format.', ai_key_rejected:'The provider rejected this key.', ai_provider_forbidden:'The provider denied access. Check account and model permissions.', ai_model_unavailable:'The model is unavailable. Check its name.', ai_rate_limited:'Provider rate limit. Try again later.', ai_credit_required:'The provider requires credits or a free model.', ai_request_rejected:'The model rejected the request parameters.', firstSetup:'Create the Atlas owner', setupHint:'First run. Set your email and a password of at least 12 characters.', invalid_account:'Use a valid email and at least 12 password characters.', studioAi:'AI in the editor', studioAsk:'For example: enlarge the heading and change the background color', applyChanges:'Apply changes', ai_layout_invalid:'Some changes are outside the page. Refine the request.', studioChanged:'The layout changed. Submit the request again.', nvidiaSettings:'NVIDIA connection', aiProvider:'Model for this command', aiConnected:'Connected', aiMissing:'The selected provider needs an API key.', ai_key_or_model_rejected:'The provider rejected the key or model.', geminiSettings:'Gemini connection', geminiKey:'Gemini API key', geminiModel:'Model', geminiReady:'Gemini is connected', geminiMissing:'Gemini API key required to run commands.', gemini_key_or_model_rejected:'Gemini rejected the key or model.', ai_credentials_unavailable:'The saved Gemini key is unavailable.', exportFolder:'Save folder', chooseFolder:'Choose folder', resetFolder:'Clear folder', browserDownloads:'Files use the browser download folder.', folder_permission:'Allow write access to the save folder.', find_documents:'Matching documents', find_people:'Matching people', add_person:'Add person', export:'Save file', needsExact:'Provide the exact title or document number.', commandSaved:'Action completed', illustration:'AI illustration', decorative_image_required:'Describe a decorative image without a signature or seal.', preserveLayout:'Preserve page layout', importText:'Extract editable text', layoutNotice:'Imported pages become backgrounds. Add editable tables, text and QR codes over them.', layout_import_failed:'The page layout could not be imported.', layout_converter_unavailable:'DOCX converter unavailable.', pages:'Pages', free:'Free access', editPerson:'Open profile', sorting:'Sort', newest:'Newest first', byName:'By name', byGroup:'By group', manageTemplate:'Open template', duplicate:'Duplicate', approveTemplate:'Approve template', approved:'Approved', trial:'Trial', grace:'Grace period', archived:'Archived', organization:'Organization', director:'Director', address:'Address', contacts:'Contacts', prefix:'Number prefix', logo:'Logo', users:'Users', role:'Role', owner:'Owner', adminRole:'Administrator', editor:'Editor', approver:'Approver', viewer:'Viewer', revokeSessions:'Sign out sessions', batchGroups:'Groups, one per line', batchOverrides:'Group dates (Group=YYYY-MM-DD)', batchDate:'Default document date', batchAmount:'Contract amount', resumeBatch:'Resume', formatText:'Formatting', heading1:'Heading', heading2:'Subheading', bullets:'List', quote:'Quote', pageBreak:'Page break', design:'Design variants', variation:'Variant', favorites:'Favorite templates', favorite:'Add to favorites', unfavorite:'Remove from favorites', filter:'Apply', category:'Category', sheet:'Sheet', importSkip:'Skip duplicates', downloadErrors:'Download errors', aiHistory:'AI history', aiEdit:'Revise with AI', aiContext:'The draft text will be sent to the configured AI provider.', telegramLink:'Link Telegram', telegramUnlink:'Unlink Telegram', telegramOpen:'Open Telegram', automation:'Automation', ruleTest:'Test rule', enable:'Enable', disable:'Disable', runs:'Run history', onPerson:'Create a draft from a template when a person is added', allGroups:'All groups', admin:'Platform administration', docx:'Download DOCX', importDocx:'Import DOCX / HTML / PDF', docxNotice:'Imports text. Layout and images are omitted.', ai:'Forma AI', saveTemplate:'Save as template', batch:'Batch issuance', batches:'Batches', message:'Prompt', send:'Prepare', confirm:'Confirm',
+  en:{editorHome:'Back to documents', editorSettings:'Document settings', canvasMode:'Fixed layout canvas', flowMode:'Text document', previewPdf:'Preview PDF', openedPreview:'Open PDF', changeMode:'The document will be converted. Decorative elements may be removed and formatting and placement may change. Continue?', checkAi:'Test AI', aiReady:'Model responded', ai_unexpected_response:'The model returned an unexpected format. Try another model.', newTemplate:'Blank template', applyTemplate:'Apply template', templateChanges:'The template replaces the layout. You can undo this change.', create_template:'Save new template', aiAuto:'From the command', aiCanvas:'Editable layout', aiOutput:'Output', aiPromptExample:'For example: create an Atlas certificate with a blue frame, a name field and a signature line', openrouterSettings:'OpenRouter connection', ai_connection_failed:'The server could not connect to the provider.', ai_key_format:'Check the key format.', ai_key_rejected:'The provider rejected this key.', ai_provider_forbidden:'The provider denied access. Check account and model permissions.', ai_model_unavailable:'The model is unavailable. Check its name.', ai_rate_limited:'Provider rate limit. Try again later.', ai_credit_required:'The provider requires credits or a free model.', ai_request_rejected:'The model rejected the request parameters.', firstSetup:'Create the Atlas owner', setupHint:'First run. Set your email and a password of at least 12 characters.', invalid_account:'Use a valid email and at least 12 password characters.', studioAi:'AI in the editor', studioAsk:'For example: enlarge the heading and change the background color', applyChanges:'Apply changes', ai_layout_invalid:'Some changes are outside the page. Refine the request.', studioChanged:'The layout changed. Submit the request again.', nvidiaSettings:'NVIDIA connection', aiProvider:'Model for this command', aiConnected:'Connected', aiMissing:'The selected provider needs an API key.', ai_key_or_model_rejected:'The provider rejected the key or model.', geminiSettings:'Gemini connection', geminiKey:'Gemini API key', geminiModel:'Model', geminiReady:'Gemini is connected', geminiMissing:'Gemini API key required to run commands.', gemini_key_or_model_rejected:'Gemini rejected the key or model.', ai_credentials_unavailable:'The saved Gemini key is unavailable.', exportFolder:'Save folder', chooseFolder:'Choose folder', resetFolder:'Clear folder', browserDownloads:'Files use the browser download folder.', folder_permission:'Allow write access to the save folder.', find_documents:'Matching documents', find_people:'Matching people', add_person:'Add person', export:'Save file', needsExact:'Provide the exact title or document number.', commandSaved:'Action completed', illustration:'AI illustration', decorative_image_required:'Describe a decorative image without a signature or seal.', preserveLayout:'Preserve page layout', importText:'Extract editable text', layoutNotice:'Imported pages become backgrounds. Add editable tables, text and QR codes over them.', layout_import_failed:'The page layout could not be imported.', layout_converter_unavailable:'DOCX converter unavailable.', pages:'Pages', free:'Free access', editPerson:'Open profile', sorting:'Sort', newest:'Newest first', byName:'By name', byGroup:'By group', manageTemplate:'Open template', duplicate:'Duplicate', approveTemplate:'Approve template', approved:'Approved', trial:'Trial', grace:'Grace period', archived:'Archived', organization:'Organization', director:'Director', address:'Address', contacts:'Contacts', prefix:'Number prefix', logo:'Logo', users:'Users', role:'Role', owner:'Owner', adminRole:'Administrator', editor:'Editor', approver:'Approver', viewer:'Viewer', revokeSessions:'Sign out sessions', batchGroups:'Groups, one per line', batchOverrides:'Group dates (Group=YYYY-MM-DD)', batchDate:'Default document date', batchAmount:'Contract amount', resumeBatch:'Resume', formatText:'Formatting', heading1:'Heading', heading2:'Subheading', bullets:'List', quote:'Quote', pageBreak:'Page break', design:'Design variants', variation:'Variant', favorites:'Favorite templates', favorite:'Add to favorites', unfavorite:'Remove from favorites', filter:'Apply', category:'Category', sheet:'Sheet', importSkip:'Skip duplicates', downloadErrors:'Download errors', aiHistory:'AI history', aiEdit:'Revise with AI', aiContext:'The draft text will be sent to the configured AI provider.', telegramLink:'Link Telegram', telegramUnlink:'Unlink Telegram', telegramOpen:'Open Telegram', automation:'Automation', ruleTest:'Test rule', enable:'Enable', disable:'Disable', runs:'Run history', onPerson:'Create a draft from a template when a person is added', allGroups:'All groups', admin:'Platform administration', docx:'Download DOCX', importDocx:'Import DOCX / HTML / PDF', docxNotice:'Imports text. Layout and images are omitted.', ai:'Forma AI', saveTemplate:'Save as template', batch:'Batch issuance', batches:'Batches', message:'Prompt', send:'Prepare', confirm:'Confirm',
       ai_unavailable:'Gemini is unavailable. You can continue in the manual editor.', empty_group:'This group is empty.',
       group_required:'Enter a group.', queued:'Queued', completed:'Completed', cancelled:'Cancelled', blocked:'Blocked',
       pending:'Pending', zip:'Download ZIP', refresh:'Refresh'},
@@ -80,6 +80,14 @@ const workflowWords = {
       pending:'Kutilmoqda', zip:'ZIP yuklab olish', refresh:'Yangilash'}
 };
 for (const language of Object.keys(words)) Object.assign(words[language], workflowWords[language]);
+
+words.ru.conversionLimit = 'Макет превышает лимиты холста. Разбейте крупный блок или таблицу и повторите.';
+words.en.conversionLimit = 'The layout exceeds canvas limits. Split large blocks or tables and retry.';
+words.uz.conversionLimit = 'Maket kanvas chegaralaridan oshdi. Yirik blok yoki jadvalni bo‘lib qayta urining.';
+
+for (const [lang, labels] of Object.entries({ru:['До','После','Отклонить'],en:['Before','After','Discard'],uz:['Oldin','Keyin','Bekor qilish']})) {
+  [words[lang].beforeEdit,words[lang].afterEdit,words[lang].discardEdit] = labels;
+}
 
 const extraCategories = {
   diploma:['Диплом','Diploma','Diplom'], directive:['Распоряжение','Directive','Farmoyish'],
@@ -109,6 +117,12 @@ const icons = {
 
 const root = document.querySelector('#root');
 let autosaveTimer;
+let conflictForm;
+const saveLabels = {
+  ru:['Изменения не сохранены','Сохранение…','Ошибка сохранения','Конфликт версий','Повторить','Загрузить новую версию','Сохранить мои правки как копию'],
+  en:['Unsaved changes','Saving…','Save failed','Version conflict','Retry','Load latest version','Save my changes as a copy'],
+  uz:['Saqlanmagan o‘zgarishlar','Saqlanmoqda…','Saqlash xatosi','Versiyalar ziddiyati','Qayta urinish','Yangi versiyani yuklash','Nusxa sifatida saqlash'],
+};
 let editSequence = 0;
 let saveRequest = null;
 const state = {lang: localStorage.getItem('forma-lang') || 'ru', route:'home', user:null, dirty:false, offset:0};
@@ -227,6 +241,8 @@ function pagination(length) {
 }
 
 async function render() {
+  clearTimeout(autosaveTimer);
+  conflictForm = null;
   state.flow?.destroy();
   state.flow=null;
   shell();
@@ -299,8 +315,10 @@ async function render() {
         locked ? '' : `<button class="primary" form="document-form">${tr('save')}</button>`
       ].join('')) + `<form id="document-form" class="editor">
         <div class="editor-meta"><span id="editor-version" class="status ${doc.status}">${tr(doc.status)}${doc.version ? ' · ' + tr('version') + ' ' + doc.version : ''}</span>
+          <span id="editor-save-state" role="status"></span><div id="editor-save-actions" class="actions" hidden></div>
           <details class="editor-document-details"><summary>${tr('editorSettings')}</summary><div class="card editor-settings">${fields.join('')}</div></details></div>
         <div class="paper-zone"><div id="${doc.mode==='canvas'?'studio':'flow-studio'}"></div></div></form><div id="history"></div>`;
+      if (state.dirty || doc.id) saveStatus(state.dirty ? 0 : 'saved');
       state.canvas = doc.mode==='canvas'
         ? FormaStudio.mount(page.querySelector('#studio'),doc,state.lang,locked,markEdited,uploadDesignAsset,notice) : null;
       state.flow = doc.mode==='flow'
@@ -397,43 +415,80 @@ async function render() {
   }
 }
 
+async function previewEditorPdf(payload) {
+  const response=await fetch('/api/v1/documents/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if (!response.ok) throw Error((await response.json()).code??'error');
+  const url=URL.createObjectURL(await response.blob());
+  showDialog(tr('previewPdf'),`<iframe class="document-preview" src="${url}" title="${tr('previewPdf')}"></iframe>
+    <a class="button" href="${url}" target="_blank" rel="noopener">${tr('openedPreview')}</a>`);
+  const dialog=document.querySelector('dialog');
+  dialog.classList.add('preview-dialog');
+  dialog.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),1000),{once:true});
+}
+
+function saveStatus(status) {
+  const indicator = document.querySelector('#editor-save-state');
+  const actions = document.querySelector('#editor-save-actions');
+  if (!indicator || !actions) return;
+  const labels = saveLabels[state.lang] ?? saveLabels.ru;
+  indicator.textContent = status === 'saved' ? tr('saved') : labels[status];
+  actions.innerHTML = status === 2
+    ? `<button type="button" data-action="retry-save">${labels[4]}</button>`
+    : status === 3 ? `<button type="button" data-action="reload-draft">${labels[5]}</button>
+      <button type="button" data-action="copy-draft">${labels[6]}</button>` : '';
+  actions.hidden = !actions.innerHTML;
+}
+
 function markEdited() {
   state.dirty = true;
   editSequence++;
+  const form = document.querySelector('#document-form');
+  if (conflictForm && conflictForm === form) return;
+  saveStatus(0);
   clearTimeout(autosaveTimer);
   if (!state.doc?.id || state.doc.status !== 'draft') return;
   autosaveTimer = setTimeout(() => {
     const form = document.querySelector('#document-form');
     if (!form || state.route !== 'editor' || !state.dirty || !form.checkValidity()) return;
     saveDocument(form, false).catch(notice);
-  }, 1800);
+  }, 1500);
 }
 
-async function saveDocument(form, manual) {
+async function saveDocument(form, manual, copy = false) {
   clearTimeout(autosaveTimer);
-  if (saveRequest) await saveRequest;
-  if (!form.isConnected || (!manual && !state.dirty)) return;
+  if (saveRequest) {
+    await saveRequest;
+    return saveDocument(form, manual, copy);
+  }
+  if (!form.isConnected || (!manual && !state.dirty) || (conflictForm === form && !copy)) return;
   const current = state.doc;
   const sequence = editSequence;
   const payload = documentPayload(form);
-  const pending = api((current.template ? '/templates' : '/documents') + (current.id ? '/' + current.id : ''),current.id ? 'PATCH' : 'POST',payload);
+  const key = copy ? null : current.id;
+  saveStatus(1);
+  const pending = api((current.template ? '/templates' : '/documents') + (key ? '/' + key : ''),key ? 'PATCH' : 'POST',payload);
   saveRequest = pending;
   try {
     const saved = await pending;
     if (form.isConnected && state.doc === current) {
       state.doc = current.template ? {...saved,template:true} : saved;
       state.dirty = editSequence !== sequence;
-      if (!state.dirty && manual && !current.id) await render();
+      conflictForm = null;
+      if (!state.dirty && manual && !key) await render();
       const heading=document.querySelector('.editor-page #page > .heading h1');
       if (heading) heading.textContent=saved.title;
       const badge = document.querySelector('#editor-version');
       if (badge) badge.textContent = tr(saved.status) + ' · ' + tr('version') + ' ' + saved.version;
-      const output = document.querySelector('#notice');
-      if (output) {
-        output.textContent = tr('saved');
-        output.hidden = false;
-      }
+      if (state.dirty) markEdited();
+      else saveStatus('saved');
     }
+  } catch (error) {
+    if (form.isConnected && state.doc === current) {
+      clearTimeout(autosaveTimer);
+      if (error.status === 409 && key) conflictForm = form;
+      saveStatus(conflictForm === form ? 3 : 2);
+    }
+    throw error;
   } finally {
     if (saveRequest === pending) saveRequest = null;
   }
@@ -638,14 +693,7 @@ root.addEventListener('click', async (event) => {
     if (action === 'preview-editor') {
       const form=document.querySelector('#document-form');
       if (!form.reportValidity()) return;
-      const response=await fetch('/api/v1/documents/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(documentPayload(form))});
-      if (!response.ok) throw Error((await response.json()).code??'error');
-      const url=URL.createObjectURL(await response.blob());
-      showDialog(tr('previewPdf'),`<iframe class="document-preview" src="${url}" title="${tr('previewPdf')}"></iframe>
-        <a class="button" href="${url}" target="_blank" rel="noopener">${tr('openedPreview')}</a>`);
-      const dialog=document.querySelector('dialog');
-      dialog.classList.add('preview-dialog');
-      dialog.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),1000),{once:true});
+      await previewEditorPdf(documentPayload(form));
     }
     if (action === 'check-ai') {
       const form=control.closest('form');
@@ -666,6 +714,17 @@ root.addEventListener('click', async (event) => {
       catch (error) { if (error.name !== 'AbortError') throw error; }
     }
     if (action === 'clear-folder') { await FormaFiles.clear(); await render(); }
+    if (action === 'compare-ai' && state.canvasProposal?.preview) {
+      const {preview, before, layout, page} = state.canvasProposal;
+      FormaStudio.mount(preview,{layout:key==='before'?JSON.parse(before):layout,preview_page:page},state.lang,true,()=>{});
+      control.parentElement.querySelectorAll('[data-action^="compare-ai:"]').forEach(button=>{
+        button.setAttribute('aria-pressed',String(button===control));
+      });
+    }
+    if (action === 'discard-ai') {
+      state.canvasProposal = null;
+      document.querySelector('dialog')?.close();
+    }
     if (action === 'apply-canvas-ai') {
       const proposal = state.canvasProposal;
       if (proposal.flow) {
@@ -780,16 +839,40 @@ root.addEventListener('click', async (event) => {
         await render();
       }
     }
+    if (action === 'retry-save' || action === 'copy-draft') {
+      const form = document.querySelector('#document-form');
+      if (form.reportValidity()) await saveDocument(form, true, action === 'copy-draft');
+    }
+    if (action === 'reload-draft' && conflictForm?.isConnected && confirm(tr('unsaved'))) {
+      const current = state.doc;
+      const latest = await api((current.template ? '/templates/' : '/documents/') + current.id);
+      if (state.doc !== current || !conflictForm?.isConnected) return;
+      state.doc = current.template ? {...latest,template:true} : latest;
+      state.dirty = false;
+      await render();
+    }
     if (action === 'versions') {
       state.history = await api((state.doc.template ? '/templates/' : '/documents/') + state.doc.id + '/versions');
       showDialog(tr('versions'), state.history.map((item) => `<div class="document-row"><span class="row-title">${tr('version')} ${item.version}<small>${escape(item.created.slice(0, 10))}</small></span>
+        ${button('previewPdf','preview-version:' + item.version)}
         ${editable() && state.doc.status === 'draft' ? button('restore','restore:' + item.version) : ''}</div>`).join(''));
+    }
+    if (action === 'preview-version') {
+      const snapshot = state.history.find(item => item.version === Number(key));
+      await previewEditorPdf(snapshot.document);
     }
     if (action === 'restore') {
       if (state.dirty && !confirm(tr('unsaved'))) return;
-      const snapshot = state.history.find((item) => item.version === Number(key));
-      state.doc = {...snapshot.document, version:state.doc.version, template:state.doc.template};
-      state.dirty = true;
+      clearTimeout(autosaveTimer);
+      if (saveRequest) await saveRequest;
+      clearTimeout(autosaveTimer);
+      const snapshot = state.history.find(item => item.version === Number(key));
+      const current = state.doc;
+      const restored = await api((current.template ? '/templates/' : '/documents/') + current.id,
+        'PATCH', {...snapshot.document, version:current.version});
+      if (state.doc !== current) return;
+      state.doc = current.template ? {...restored,template:true} : restored;
+      state.dirty = false;
       await render();
     }
   } catch (error) {
@@ -940,13 +1023,19 @@ root.addEventListener('submit', async (event) => {
         return;
       }
       const layout = studio();
-      const result = await api('/ai/editor','POST',{...fields,layout,page:studio.page()});
+      const page = studio.page();
+      const result = await api('/ai/editor','POST',{...fields,layout,page,selected_node_id:studio.selected()});
       if (!form.isConnected) return;
       if (result.changed) {
-        state.canvasProposal = {studio,before:JSON.stringify(layout),layout:result.layout};
-        showDialog(tr('studioAi'),`<p>${escape(result.message)}</p><div id="ai-canvas-preview"></div>
-          ${button('applyChanges','apply-canvas-ai','primary')}`);
-        FormaStudio.mount(document.querySelector('#ai-canvas-preview'),{layout:result.layout},state.lang,true,() => {});
+        showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>
+          <div class="actions">
+            <button type="button" data-action="compare-ai:before" aria-pressed="false">${tr('beforeEdit')}</button>
+            <button type="button" data-action="compare-ai:after" aria-pressed="true">${tr('afterEdit')}</button>
+          </div><div id="ai-canvas-preview"></div>
+          <div class="actions">${button('applyChanges','apply-canvas-ai','primary')}${button('discardEdit','discard-ai')}</div>`);
+        const preview = document.querySelector('#ai-canvas-preview');
+        state.canvasProposal = {studio,before:JSON.stringify(layout),layout:result.layout,page,preview};
+        FormaStudio.mount(preview,{layout:result.layout,preview_page:page},state.lang,true,()=>{});
       } else showDialog(tr('studioAi'),`<p>${escape(result.message)}</p>`);
     }
     if (form.id === 'ai-form') {
@@ -964,7 +1053,7 @@ root.addEventListener('submit', async (event) => {
 });
 
 root.addEventListener('input', (event) => {
-  if (event.target.form?.id === 'document-form' && event.target.name) markEdited();
+  if (event.target.form?.id === 'document-form' && event.target.name && event.target.name !== 'mode') markEdited();
 });
 root.addEventListener('change', async (event) => {
   if (event.target.id === 'ai-provider') {
@@ -993,11 +1082,18 @@ root.addEventListener('change', async (event) => {
     const current=state.canvas?'canvas':'flow';
     if (selected===current) return;
     if (!confirm(tr('changeMode'))) { event.target.value=current; return; }
-    const canvas=state.canvas?.();
-    const body=canvas?[canvas,...canvas.pages].flatMap(sheet=>sheet.elements.filter(item=>['text','signature'].includes(item.kind)).map(item=>item.text)).join('\n\n'):state.flow?.text()??'';
+    let layout = null, rich = null;
+    try {
+      if (selected === 'canvas') layout = FormaStudio.fromFlow(state.flow.json());
+      else rich = FormaStudio.toFlow(state.canvas());
+    } catch (error) {
+      event.target.value = current;
+      notice(error);
+      return;
+    }
     state.flow?.destroy();
     state.flow=null;
-    const variant={...state.doc,...Object.fromEntries(new FormData(form)),body,layout:null,rich:null,rendered_rich:null,rendered_layout:null,formatted:false};
+    const variant={...state.doc,...Object.fromEntries(new FormData(form)),body:'',layout,rich,rendered_rich:null,rendered_layout:null,formatted:false};
     const zone=form.querySelector('.paper-zone');
     const mount=document.createElement('div');
     zone.replaceChildren(mount);
@@ -1010,6 +1106,16 @@ root.addEventListener('change', async (event) => {
     state.lang = event.target.value;
     localStorage.setItem('forma-lang', state.lang);
     render();
+  }
+});
+root.addEventListener('keydown', event => {
+  if (state.route !== 'editor' || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
+  const key = event.key.toLowerCase();
+  if (key !== 's' && key !== 'p') return;
+  const control = document.querySelector(key === 's' ? 'button[form="document-form"]' : '[data-action="preview-editor"]');
+  if (control) {
+    event.preventDefault();
+    control.click();
   }
 });
 window.addEventListener('beforeunload', (event) => { if (state.dirty) event.preventDefault(); });

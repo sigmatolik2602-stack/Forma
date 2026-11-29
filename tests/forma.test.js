@@ -61,7 +61,9 @@ test('the Atlas starter supports PDF export and optimistic edits',async()=>{
   doc=result.data;
   const version=await request('/documents/'+doc.id,'PATCH',{...doc,title:'Справка Atlas 2'});
   assert.equal(version.status,200,JSON.stringify(version.data));
-  assert.equal((await request('/documents/'+doc.id,'PATCH',doc)).status,409);
+  const conflict=await request('/documents/'+doc.id,'PATCH',doc);
+  assert.equal(conflict.status,409);
+  assert.equal(conflict.data.details.version,version.data.version);
   doc=version.data;
   const pdf=await request('/documents/'+doc.id+'/pdf');
   assert.equal(pdf.status,200,JSON.stringify(pdf.data));

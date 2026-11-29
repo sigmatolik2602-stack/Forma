@@ -52,7 +52,7 @@ dialog{background:var(--base);color:var(--text);border:1px solid var(--line);bor
 .studio-workspace:has(.studio-viewport:only-child){grid-template-columns:minmax(0,1fr)}
 .studio-viewport{min-width:0;overflow:auto;padding:9px;background:var(--panel);border-radius:8px}
 .studio-board{touch-action:none}
-.studio-board[data-zoom="60"]{width:60%}.studio-board[data-zoom="80"]{width:80%}
+.studio-board[data-zoom="50"]{width:50%}.studio-board[data-zoom="75"]{width:75%}.studio-board[data-zoom="100"]{width:100%}
 .studio-board[data-zoom="125"]{width:125%;max-width:none}.studio-board[data-zoom="150"]{width:150%;max-width:none}.studio-board[data-zoom="200"]{width:200%;max-width:none}
 .studio-board [data-resize]{cursor:nwse-resize}
 .studio-fields{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

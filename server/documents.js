@@ -79,7 +79,9 @@ export function addDocument(store, org, input) {
 
 export function updateDocument(store, org, key, input) {
   const row = scoped(store,'documents',key,org);
-  if (input.version !== row.version || row.status !== 'draft') fail(409,'version_conflict_or_locked');
+  if (input.version !== row.version || row.status !== 'draft') {
+    throw Object.assign(Error('version_conflict_or_locked'), {status:409, code:'version_conflict_or_locked', details:{version:row.version}});
+  }
   const data = documentData(store,org,input);
   store.run('UPDATE documents SET title=?,category=?,language=?,mode=?,body=?,person_id=?,layout=?,formatted=?,rich=?,version=version+1 WHERE id=?',
     ...values(data),key);

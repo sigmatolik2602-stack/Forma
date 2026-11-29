@@ -155,7 +155,7 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
     const status=error.status>=400&&error.status<=599?error.status:500;
     const code=status===500?'error':error.code||'invalid_request';
     if (status===500) console.error('Request failed',req.requestId,error.name);
-    res.status(status).json({code,message:code,details:null,request_id:req.requestId});
+    res.status(status).json({code,message:code,details:status===409?error.details??null:null,request_id:req.requestId});
   });
   let interval;
   if (worker) interval=setInterval(()=>{

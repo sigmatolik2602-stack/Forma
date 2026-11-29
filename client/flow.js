@@ -8,6 +8,7 @@ import Image from '@tiptap/extension-image';
 
 const pageBreak=Node.create({
   name:'pageBreak',group:'block',atom:true,selectable:true,
+  addKeyboardShortcuts(){return {'Mod-Enter':()=>this.editor.commands.insertContent({type:'pageBreak'})};},
   parseHTML(){return [{tag:'div[data-page-break]'}];},
   renderHTML(){return ['div',{'data-page-break':'','aria-label':'Page break'}];},
 });

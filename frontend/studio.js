@@ -37,12 +37,80 @@ window.FormaStudio = (() => {
       element('qr',{x:235,y:153,width:29,height:29})
     ]};
   }
+  const paperSizes = {a4:[210,297],a5:[148,210],letter:[215.9,279.4]};
+  const nodeText = node => node.text ?? (node.type === 'hardBreak' ? '\n' : (node.content ?? [])
+    .map(nodeText).join(['listItem','orderedList','bulletList','blockquote','tableCell','tableHeader'].includes(node.type) ? '\n' : ''));
+
+  function fromFlow(document) {
+    let [width,height] = paperSizes[document.attrs?.pageSize] ?? paperSizes.a4;
+    if (document.attrs?.orientation === 'landscape') [width,height] = [height,width];
+    const margin = {narrow:12.7,normal:19.4,wide:25.4}[document.attrs?.margin] ?? 19.4;
+    const usable = width - 2*margin;
+    const sheet = () => ({width,height,background:'#ffffff',elements:[]});
+    const pages = [sheet()];
+    let y = margin;
+    const nextPage = () => {
+      if (pages.length === 12) throw Error('conversionLimit');
+      pages.push(sheet());
+      y = margin;
+    };
+    for (const block of document.content ?? []) {
+      if (block.type === 'pageBreak') {nextPage();continue;}
+      const size = block.type === 'heading' ? [24,20,16][(block.attrs?.level ?? 1)-1] : 12;
+      const bold = block.type === 'heading' || Boolean(block.content?.[0]?.marks?.some(mark=>mark.type==='bold'));
+      const text = nodeText(block);
+      const align = {left:'L',center:'C',right:'R'}[block.attrs?.textAlign] ?? 'L';
+      const asset_id = block.type === 'image' ? block.attrs?.src?.split('/').at(-1) : null;
+      const cells = block.type === 'table' ? block.content.map(row=>row.content.flatMap(cell=>
+        [nodeText(cell),...Array((cell.attrs?.colspan ?? 1)-1).fill('')])) : null;
+      const header = Boolean(block.content?.[0]?.content?.every(cell=>cell.type==='tableHeader'));
+      const kind = cells ? 'table' : asset_id ? 'image' : block.type === 'horizontalRule' ? 'line' : 'text';
+      const columns = cells ? Math.max(...cells.map(row=>row.length)) : 0;
+      if (cells && (cells.length>15 || columns>8 || cells.some(row=>row.some(cell=>cell.length>800)))) throw Error('conversionLimit');
+      if (kind==='text' && text.length>4000) throw Error('conversionLimit');
+      if (kind==='text' && !text && document.content.length===1) continue;
+      const blockWidth = asset_id ? Math.min(usable, (block.attrs.width ?? 480)*25.4/96) : usable;
+      const blockHeight = cells ? Math.max(...cells.flatMap(row=>row.map(cell=>wrap(cell,usable/columns-4,size,header).length)))*size*.48*cells.length+3*cells.length
+        : asset_id ? blockWidth*.6 : kind==='line' ? 1 : Math.max(8,wrap(text,usable-6,size,bold).length*size*.48+4);
+      if (blockHeight > height-2*margin) throw Error('conversionLimit');
+      if (y+blockHeight > height-margin || pages.at(-1).elements.length===60) nextPage();
+      pages.at(-1).elements.push(element(kind,{x:margin,y,width:blockWidth,height:blockHeight,size,bold,align,
+        text:kind==='text' ? text : '',...(asset_id?{asset_id}:{}),
+        ...(cells?{cells:cells.map(row=>[...row,...Array(columns-row.length).fill('')]),header}:{})}));
+      y += blockHeight+3;
+    }
+    const [first,...rest] = pages;
+    return {...first,pages:rest};
+  }
+
+  function toFlow(layout) {
+    const paragraph = (text, attrs, marks) => ({type:'paragraph',attrs,content:String(text??'').split('\n')
+      .flatMap((line,index)=>[...(index?[{type:'hardBreak'}]:[]),...(line?[{type:'text',text:line,marks}]:[])])});
+    const content = [layout,...layout.pages].flatMap((sheet,index) => [
+      ...(index ? [{type:'pageBreak'}] : []),
+      ...[...sheet.elements].filter(item=>!item.hidden).sort((a,b)=>a.y-b.y||a.x-b.x).flatMap(item=>{
+        if (item.kind === 'table') return [{type:'table',content:item.cells.map((row,i)=>({type:'tableRow',
+          content:row.map(cell=>({type:item.header&&i===0?'tableHeader':'tableCell',content:[paragraph(cell)]}))}))}];
+        if (item.kind === 'image' && item.slot !== 'background') return [{type:'image',attrs:{
+          src:'/api/v1/assets/'+item.asset_id,width:Math.round(item.width*96/25.4)}}];
+        if (!['text','signature'].includes(item.kind)) return [];
+        const fontSize = Math.min(48,Math.max(8,item.size??14))+'pt';
+        return [paragraph(item.text,{textAlign:{L:'left',C:'center',R:'right'}[item.align]??'left'},
+          [{type:'textStyle',attrs:{fontSize,color:item.color}},...(item.bold?[{type:'bold'}]:[])])];
+      })
+    ]);
+    const orientation = layout.width>layout.height ? 'landscape' : 'portrait';
+    const dimensions = [layout.width,layout.height].sort((a,b)=>a-b);
+    const pageSize = Object.keys(paperSizes).find(key=>paperSizes[key].every((size,i)=>Math.abs(size-dimensions[i])<=1)) ?? 'a4';
+    return {type:'doc',attrs:{pageSize,orientation},content:content.length?content:[paragraph('')]};
+  }
+
   function mount(container, doc, lang, locked, markDirty, upload, showError) {
     const [canvasLabel,...names] = labels[lang] ?? labels.ru;
     let value = doc.rendered_layout ?? doc.layout;
     let layout = typeof value === 'string' ? JSON.parse(value) : structuredClone(value ?? initial(doc));
     layout.pages ??= [];
-    let pageIndex = 0;
+    let pageIndex = Math.min(layout.pages.length,Math.max(0,doc.preview_page ?? 0));
     let canvas = layout;
     let selected = null;
     let zoom = 'fit';
@@ -82,7 +150,7 @@ window.FormaStudio = (() => {
     }
     function commit(before) {
       past.push(before);
-      if (past.length > 75) past.shift();
+      if (past.length > 100) past.shift();
       future.length = 0;
       markDirty();
     }
@@ -121,7 +189,7 @@ window.FormaStudio = (() => {
         </fieldset>` : `<p class="muted">${tools.empty}</p>`;
       container.innerHTML = `<div class="studio-toolbar actions"><label>${label(8)}<select data-studio-page>${[layout,...layout.pages].map((_,index) =>
           `<option value="${index}" ${pageIndex === index ? 'selected' : ''}>${index+1}</option>`).join('')}</select></label>
-        <label>${tools.zoom}<select data-studio-zoom>${['fit','60','80','125','150','200'].map(level=>
+        <label>${tools.zoom}<select data-studio-zoom>${['fit','50','75','100','125','150','200'].map(level=>
           `<option value="${level}" ${zoom===level?'selected':''}>${level==='fit'?tools.fit:level+'%'}</option>`).join('')}</select></label>
         ${locked ? '' :
         kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:table',tableLabels[0],canvas.elements.length >= 60) + action('add:rectangle',tools.rectangle,canvas.elements.length >= 60) + action('add:ellipse',tools.ellipse,canvas.elements.length >= 60) +
@@ -385,6 +453,7 @@ window.FormaStudio = (() => {
     draw();
     const snapshot = () => structuredClone(layout);
     snapshot.page = () => pageIndex;
+    snapshot.selected = () => selected;
     snapshot.replace = (after) => {
       const before = snapshot();
       layout = structuredClone(after);
@@ -395,5 +464,5 @@ window.FormaStudio = (() => {
     };
     return snapshot;
   }
-  return {mount,initial};
+  return {mount,initial,fromFlow,toFlow};
 })();
