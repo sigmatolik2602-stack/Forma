@@ -122,3 +122,6 @@ CREATE TABLE IF NOT EXISTS gemini_settings (
 CREATE TABLE IF NOT EXISTS nvidia_settings (
     org TEXT PRIMARY KEY REFERENCES organizations(id), token TEXT NOT NULL, model TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS openrouter_settings (
+    org TEXT PRIMARY KEY REFERENCES organizations(id), token TEXT NOT NULL, model TEXT NOT NULL
+);

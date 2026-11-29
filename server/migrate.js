@@ -7,7 +7,7 @@ const tables=[
   'batches','batch_items','ai_plans','templates','platform_admins','admin_proofs','admin_attempts','admin_audit',
   'automation_rules','automation_runs','payment_transactions','payment_events','telegram_codes','telegram_links',
   'telegram_updates','canvas_assets','template_favorites','organization_preferences','organization_audit',
-  'template_revisions','gemini_settings','nvidia_settings',
+  'template_revisions','gemini_settings','nvidia_settings','openrouter_settings',
 ];
 const source=process.env.FORMA_DATABASE_URL,destination=process.argv[2];
 if (!source||!destination) {

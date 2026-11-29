@@ -11,8 +11,9 @@ import { assetRoutes } from './assets.js';
 import { aiRoutes } from './ai.js';
 import { batchRoutes, workOnce } from './batches.js';
 import { extraRoutes } from './integrations.js';
+import { providerFetch } from './transport.js';
 
-export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.db'),transport=fetch,worker=true}={}) {
+export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.db'),transport=providerFetch,worker=true}={}) {
   const app=express(),api=express.Router(),store=openStore(database);
   app.disable('x-powered-by');
   if (process.env.FORMA_TRUST_PROXY) app.set('trust proxy',process.env.FORMA_TRUST_PROXY);

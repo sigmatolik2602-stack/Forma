@@ -10,12 +10,15 @@ import { masterFile } from '../server/core.js';
 
 const directory=await mkdtemp(join(tmpdir(),'forma-node-test-'));
 const external=async(url,options)=>{
-  if (options.method!=='POST') return Response.json({supportedGenerationMethods:['generateContent']});
+  if (options.method!=='POST') {
+    if (options.headers?.['x-goog-api-key']==='rejected.test.key') return Response.json({}, {status:401});
+    return Response.json({supportedGenerationMethods:['generateContent']});
+  }
   const body=JSON.parse(options.body);
   let data={action:'add_person',full_name:'Аида',group_name:'Python'};
   if (body.max_tokens===8) data={ok:true};
   if (JSON.stringify(body).includes('голубым')) data={message:'Подготовлено',edits:[{action:'background',color:'#eef5ff'}]};
-  return Response.json(url.includes('nvidia')?{choices:[{message:{content:JSON.stringify(data)}}]}
+  return Response.json((url.includes('nvidia')||url.includes('openrouter.ai'))?{choices:[{message:{content:JSON.stringify(data)}}]}
     :{candidates:[{content:{parts:[{text:JSON.stringify(data)}]}}]});
 };
 const {app,store,close}=createApp({database:join(directory,'forma.db'),transport:external,worker:false});
@@ -117,4 +120,36 @@ test('CSV import and DOCX text import run on the JavaScript API',async()=>{
   const imported=await request('/templates/import-docx','POST',word.data);
   assert.equal(imported.status,200,JSON.stringify(imported.data));
   assert.ok(imported.data.body.includes('Аида'));
+});
+
+
+test('OpenRouter is selected from Atlas environment settings and runs actions',async()=>{
+  process.env.LLM_PROVIDER='openrouter';
+  process.env.LLM_MODEL='openrouter/free';
+  process.env.OPENROUTER_API_KEY='synthetic-openrouter-test';
+  try {
+    const status=await request('/ai/settings');
+    assert.equal(status.data.default_provider,'openrouter');
+    assert.deepEqual(status.data.providers.openrouter,{configured:true,model:'openrouter/free'});
+    assert.ok(!JSON.stringify(status.data).includes(process.env.OPENROUTER_API_KEY));
+    const result=await request('/ai/chat','POST',{message:'Добавь участника'});
+    assert.equal(result.status,200,JSON.stringify(result.data));
+    assert.equal(result.data.action,'add_person');
+    assert.equal((await request('/ai/plans/'+result.data.id+'/confirm','POST')).status,200);
+    const settings=await request('/ai/settings','PUT',{provider:'openrouter',model:'openrouter/free',key:'synthetic.second.router.key'});
+    assert.equal(settings.status,200,JSON.stringify(settings.data));
+  } finally {
+    delete process.env.LLM_PROVIDER;
+    delete process.env.LLM_MODEL;
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});
+
+test('key punctuation passes local validation and provider errors remain distinct',async()=>{
+  const accepted=await request('/ai/settings','PUT',{provider:'gemini',model:'gemini-flash-latest',key:'synthetic.dot.key'});
+  assert.equal(accepted.status,200);
+  const rejected=await request('/ai/settings','PUT',{provider:'gemini',model:'gemini-flash-latest',key:'rejected.test.key'});
+  assert.equal(rejected.data.code,'ai_key_rejected');
+  const invalidModel=await request('/ai/settings','PUT',{provider:'gemini',model:'bad/model',key:'synthetic.dot.key'});
+  assert.equal(invalidModel.data.code,'ai_model_unavailable');
 });
