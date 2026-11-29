@@ -6,3 +6,5 @@ data/
 node_modules/
 
 frontend/vendor/
+
+Forma.local.env

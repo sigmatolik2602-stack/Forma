@@ -72,6 +72,9 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
   const select=(key,options)=>`<label><span>${tr[key]}</span><select data-flow-select="${key}" aria-label="${tr[key]}">
     ${options.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label>`;
   const pageViewLabel={ru:'Показывать листы',en:'Show pages',uz:'Sahifalarni ko‘rsatish'}[lang]??'Show pages';
+  const menus={
+    ru:['Вставка','Настройки листа'],en:['Insert','Page settings'],uz:['Kiritish','Sahifa sozlamalari'],
+  }[lang]??['Insert','Page settings'];
   container.innerHTML=`
     ${locked?'':`<div class="rich-ribbon">
       <div class="rich-tools">${btn('undo')}${btn('redo')}</div>
@@ -81,14 +84,16 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
         <label>${tr.color}<input type="color" data-flow-color value="#171923"></label>${btn('highlight')}${btn('clear')}
       </div>
       <div class="rich-tools">${['left','center','right','justify','bullet','number','quote'].map(btn).join('')}</div>
+      <details class="rich-menu"><summary>${menus[0]}</summary>
       <div class="rich-tools">${['table','rule','break'].map(btn).join('')}
         <label class="rich-upload">${tr.image}<input type="file" data-flow-upload accept="image/png,image/jpeg,image/svg+xml"></label>
         ${select('variable',[['','—'],['person.full_name',tr.recipient],['company.name',tr.company],['company.director','company.director'],['company.address','company.address'],['company.contacts','company.contacts'],['person.group','person.group'],['person.email','person.email'],['document.date',tr.date],['document.number',tr.docNumber]])}
-      </div>
+      </div></details>
+      <details class="rich-menu"><summary>${menus[1]}</summary>
       <div class="rich-tools">${select('pageSize',[['a4','A4'],['letter','Letter'],['a5','A5']])}
         ${select('orientation',[['portrait',tr.portrait],['landscape',tr.landscape]])}
         ${select('margin',[['narrow',tr.narrow],['normal',tr.normal],['wide',tr.wide]])}
-        <label><input type="checkbox" data-flow-page-view checked> ${pageViewLabel}</label></div>
+        <label><input type="checkbox" data-flow-page-view checked> ${pageViewLabel}</label></div></details>
       <div class="rich-tools rich-table-tools" hidden>${['row','column','removeRow','removeColumn','removeTable'].map(btn).join('')}</div>
     </div>`}
     <div class="rich-scroll"><article class="rich-paper"><div class="rich-edit"></div></article></div>

@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import QRCode from 'qrcode';
@@ -210,6 +212,19 @@ export function createApp({database=process.env.FORMA_DB||join(root,'data/forma.
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const localConfig=join(root,'Forma.local.env');
+  try {
+    writeFileSync(localConfig,readFileSync(join(root,'Forma.env.example')),{flag:'wx',mode:0o600});
+  } catch (error) {
+    if (error.code!=='EEXIST' && error.code!=='EROFS' && error.code!=='EACCES') throw error;
+  }
+  try {
+    for (const [name,value] of Object.entries(parseEnv(readFileSync(localConfig,'utf8')))) {
+      if (value.trim() && process.env[name]===undefined) process.env[name]=value;
+    }
+  } catch (error) {
+    if (error.code!=='ENOENT') throw error;
+  }
   try { process.loadEnvFile(join(root,'.env')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (process.env.FORMA_DATABASE_URL) throw Error('The JavaScript server uses SQLite. Unset FORMA_DATABASE_URL and use FORMA_DB.');
   const {app}=createApp();

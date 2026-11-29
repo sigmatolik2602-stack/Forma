@@ -169,3 +169,15 @@ dialog .document-row button { white-space: normal; }
   border-top: 1px dashed var(--line);
   margin-block: .75rem;
 }
+
+.rich-menu { max-width: 100%; }
+.rich-menu summary {
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.rich-menu[open] { flex-basis: 100%; }
+.rich-menu[open] summary { display: list-item; width: fit-content; }
+.rich-menu .rich-tools { padding-top: 8px; border: 0; }

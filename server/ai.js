@@ -21,7 +21,7 @@ const providerId = value => {
 
 export function logAiStartup() {
   const proxy=Boolean(process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy);
-  console.info('[AI] default=%s proxy=%s credentials=.env or organization AI settings',defaultProvider(),proxy?'enabled':'disabled');
+  console.info('[AI] default=%s proxy=%s credentials=Forma.local.env, .env or organization AI settings',defaultProvider(),proxy?'enabled':'disabled');
   for (const [provider,variable] of Object.entries(keyNames)) {
     console.info('[AI] provider=%s %s=%s',provider,variable,process.env[variable]?.trim()?'set':'unset');
   }

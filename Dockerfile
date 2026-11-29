@@ -8,6 +8,7 @@ RUN --mount=type=secret,id=forma_build_ca \
 COPY --chown=node:node server server
 COPY --chown=node:node frontend frontend
 COPY --chown=node:node client client
+COPY --chown=node:node Forma.env.example ./
 RUN mkdir data && chown node:node data
 USER node
 ENV FORMA_HOST_BIND=0.0.0.0
