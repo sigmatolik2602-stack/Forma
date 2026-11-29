@@ -1,3 +1,7 @@
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+let flowPaperSequence = 0;
+import { richPageSettings } from '../frontend/page-settings.js';
 import * as patch from '../frontend/patch.js';
 import { Editor, Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -91,8 +95,128 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
   try { if (typeof content==='string') content=JSON.parse(content); }
   catch { content=null; }
   const setup={pageSize:'a4',orientation:'portrait',margin:'normal',...content?.attrs};
+  const paper = container.querySelector('.rich-paper');
+  const pageGap = 24;
+  const scope = 'flow-' + (++flowPaperSequence);
+  paper.id = scope;
+  const stylesheet = [...document.styleSheets].find(sheet =>
+    sheet.href === new URL('/style.css', location.href).href);
+  let breakRules = [];
+  function clearBreaks() {
+    if (!stylesheet || !breakRules.length) return;
+    for (let index = stylesheet.cssRules.length - 1; index >= 0; index--) {
+      if (breakRules.includes(stylesheet.cssRules[index])) stylesheet.deleteRule(index);
+    }
+    breakRules = [];
+  }
+  const paginationKey = new PluginKey('flow-pagination');
+  const pagination = new Plugin({
+    key:paginationKey,
+    state:{
+      init:()=>DecorationSet.empty,
+      apply:(transaction,previous)=>transaction.getMeta(paginationKey) ??
+        previous.map(transaction.mapping,transaction.doc),
+    },
+    props:{decorations:state=>paginationKey.getState(state)},
+  });
+  function setLineGaps(gaps) {
+    const widgets=gaps.map(({position,space})=>Decoration.widget(position,()=>{
+      const gap=document.createElement('span');
+      gap.className='flow-line-gap';
+      gap.style.height=space+'px';
+      gap.setAttribute('aria-hidden','true');
+      return gap;
+    },{side:-1,key:position+':'+space}));
+    editor.view.dispatch(editor.state.tr.setMeta(paginationKey,
+      DecorationSet.create(editor.state.doc,widgets)).setMeta('addToHistory',false));
+  }
+  function textLines(block) {
+    const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+    const range=document.createRange();
+    const lines=[];
+    for (let text=walker.nextNode();text;text=walker.nextNode()) {
+      for (let offset=0;offset<text.length;) {
+        const length=text.data.codePointAt(offset)>0xffff?2:1;
+        range.setStart(text,offset);
+        range.setEnd(text,offset+length);
+        const rect=range.getBoundingClientRect();
+        const previous=lines.at(-1);
+        if (rect.width && (!previous || rect.top>=previous.bottom-1)) {
+          lines.push({top:rect.top,bottom:rect.bottom,
+            position:editor.view.posAtDOM(text,offset)});
+        } else if (previous) previous.bottom=Math.max(previous.bottom,rect.bottom);
+        offset+=length;
+      }
+    }
+    return lines;
+  }
+  let frame = 0;
+  let editorBody;
+  function paginate() {
+    frame = 0;
+    const {height,margin} = richPageSettings(setup);
+    const pageHeight = height * 4 / 3;
+    const inset = margin * 4 / 3;
+    const pitch = pageHeight + pageGap;
+    if (paginationKey.getState(editor.state).find().length) setLineGaps([]);
+    const blocks = [...editorBody.children];
+    clearBreaks();
+    const lineGaps=[];
+    const rules = [];
+    const origin = paper.getBoundingClientRect().top;
+    // Measure the unpaginated document once, then accumulate visual gaps.
+    const positions = blocks.map(block => ({block, rect:block.getBoundingClientRect()}));
+    let offset = 0;
+    let page = 0;
+    let bottom = inset;
+    for (const [index,{block,rect}] of positions.entries()) {
+      const manual = block.hasAttribute('data-page-break');
+      const top = rect.top - origin + offset;
+      const end = page * pitch + pageHeight - inset;
+      const nextStart = (page + 1) * pitch + inset;
+      const fitsFreshPage = rect.height <= pageHeight - 2 * inset;
+      if (manual || (top + rect.height > end + 0.5 && fitsFreshPage)) {
+        const space = Math.max(0, nextStart - top - (manual ? rect.height : 0));
+        rules.push('#' + scope + ' .tiptap > :nth-child(' + (index + 1) + '){--flow-break-space:' + space + 'px}');
+        offset += space;
+        page++;
+      }
+      if (!fitsFreshPage && !manual) {
+        const rows=[...block.querySelectorAll('tr')];
+        const fragments=rows.length ? rows.map(row=>row.getBoundingClientRect()) : textLines(block);
+        for (const [fragmentIndex,fragment] of fragments.entries()) {
+          const end=page*pitch+pageHeight-inset;
+          const fragmentTop=fragment.top-origin+offset;
+          if (fragment.bottom-origin+offset<=end+0.5 || fragmentTop<=page*pitch+inset+1) continue;
+          const space=Math.max(0,(page+1)*pitch+inset-fragmentTop);
+          if (rows.length) {
+            const selector='#'+scope+' .tiptap > :nth-child('+(index+1)+') tr:nth-child('+(fragmentIndex+1)+')';
+            rules.push(selector+'> :is(td,th){padding-top:calc(.45rem + '+space+'px)}');
+          } else lineGaps.push({position:fragment.position,space});
+          offset+=space;
+          page++;
+        }
+      }
+      bottom = rect.bottom - origin + offset;
+      while (bottom > page * pitch + pageHeight + 0.5) page++;
+    }
+    if (stylesheet) for (const rule of rules) {
+      const index = stylesheet.insertRule(rule, stylesheet.cssRules.length);
+      breakRules.push(stylesheet.cssRules[index]);
+    }
+    if (lineGaps.length) setLineGaps(lineGaps);
+    paper.style.minHeight = (page * pitch + pageHeight) + 'px';
+    paper.dataset.pages = String(page + 1);
+  }
+  function schedulePagination() {
+    if (editorBody && !frame) frame = requestAnimationFrame(paginate);
+  }
   function updatePage() {
-    const paper=container.querySelector('.rich-paper');
+    const {width,height,margin} = richPageSettings(setup);
+    paper.style.setProperty('--flow-width', width + 'pt');
+    paper.style.setProperty('--flow-height', height + 'pt');
+    paper.style.setProperty('--flow-margin', margin + 'pt');
+    schedulePagination();
     for (const [name,value] of Object.entries(setup)) {
       if (!['pageSize','orientation','margin'].includes(name)) continue;
       paper.dataset[name]=value;
@@ -137,9 +261,16 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
     content:content??legacy(doc.rendered??doc.body,doc.formatted),
     editable:!locked,injectCSS:false,
     editorProps:{attributes:{'aria-label':tr.text,role:'textbox','aria-multiline':'true'}},
-    onUpdate:({editor})=>{commit(editor);sync(editor);},
+    onUpdate:({editor})=>{commit(editor);sync(editor);schedulePagination();},
     onSelectionUpdate:({editor})=>sync(editor),
   });
+  editor.registerPlugin(pagination);
+  editorBody = editor.view.dom;
+  const observer = new ResizeObserver(schedulePagination);
+  observer.observe(editorBody);
+  editorBody.addEventListener('load', schedulePagination, true);
+  document.fonts?.ready.then(schedulePagination);
+  schedulePagination();
   function sync(item) {
     const count=item.getText().trim().split(/\s+/).filter(Boolean).length;
     container.querySelector('.rich-status').textContent=`${tr.words} ${count}`;
@@ -203,7 +334,14 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
     text:()=>editor.getText({blockSeparator:'\n'}),
     selected:()=>editor.state.doc.textBetween(editor.state.selection.from,editor.state.selection.to,'\n',' ').trim(),
     replace:value=>editor.commands.setContent(value,{emitUpdate:true}),
-    destroy:()=>editor.destroy(),
+    destroy:()=>{
+      observer.disconnect();
+      editorBody.removeEventListener('load', schedulePagination, true);
+      cancelAnimationFrame(frame);
+      editorBody = null;
+      clearBreaks();
+      editor.destroy();
+    },
   };
 }
 window.FormaFlow={mount};

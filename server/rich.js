@@ -3,16 +3,11 @@ import { rgb } from 'pdf-lib';
 import { scoped } from './core.js';
 import { readAsset } from './storage.js';
 
-const pageSizes={a4:[595.28,841.89],letter:[612,792],a5:[419.53,595.28]};
 export { normalizeRich } from '../frontend/rich-model.js';
 import { allowedAssets, children } from '../frontend/rich-model.js';
+import { richPageSettings } from '../frontend/page-settings.js';
+export { richPageSettings };
 
-export function richPageSettings(attrs={}) {
-  let [width,height]=pageSizes[attrs.pageSize]??pageSizes.a4;
-  if(attrs.orientation==='landscape') [width,height]=[height,width];
-  const margin={narrow:36,normal:55,wide:72}[attrs.margin]??55;
-  return {width,height,margin};
-}
 const inlineText=node=>node.type==='variable'?'{{'+node.attrs.key+'}}':node.text;
 
 export function richPlain(doc) {
@@ -139,13 +134,23 @@ export async function richWord(store,org,doc) {
 
 const pdfColor=hex=>rgb(...hex.slice(1).match(/../g).map(channel=>Number.parseInt(channel,16)/255));
 
-export async function richPdf(pdf,store,org,doc,fonts) {
-  let page,y;
+export async function richPdf(pdf,store,org,doc,fonts,{closingHeight=0}={}) {
+  let page,y,pageCount,measuring=true;
+  let lineSpacing=1.45, paragraphGap=5;
+  const images=new Map();
+  const measurePage={drawText(){},drawRectangle(){},drawImage(){},drawLine(){}};
   const {width:pageWidth,height:pageHeight,margin}=richPageSettings(doc.attrs);
-  const add=()=>{page=pdf.addPage([pageWidth,pageHeight]);y=pageHeight-margin;};
+  const top=pageHeight-margin;
+  const minimumBottom=margin+closingHeight;
+  let bottom=minimumBottom;
+  const add=()=>{
+    pageCount++;
+    page=measuring?measurePage:pdf.addPage([pageWidth,pageHeight]);
+    y=top;
+  };
   const fontFor=style=>style.bold?(style.italics?fonts.boldItalic:fonts.bold):(style.italics?fonts.italic:fonts.normal);
   function reserve(height) {
-    if (y-height<margin) add();
+    if (y-height<bottom && y<top) add();
   }
   function wrapped(items,width,base,prefix='') {
     const rows=[];let row=[],used=0;
@@ -179,7 +184,7 @@ export async function richPdf(pdf,store,org,doc,fonts) {
     newline();
     return rows;
   }
-  const height=(row,base)=>Math.max(base.size,...row.elements.map(item=>item.style.size))*1.45;
+  const height=(row,base)=>Math.max(base.size,...row.elements.map(item=>item.style.size))*lineSpacing;
   function rowDraw(row,x,top,base,align,width,justify=false) {
     const h=height(row,base);
     let cursor=x+(align==='center'?(width-row.width)/2:align==='right'?width-row.width:0);
@@ -207,7 +212,7 @@ export async function richPdf(pdf,store,org,doc,fonts) {
       reserve(height(row,base));
       y-=rowDraw(row,x,y,base,node.attrs?.textAlign,width,node.attrs?.textAlign==='justify'&&index<rows.length-1);
     }
-    y-=5;
+    y-=paragraphGap;
   }
   async function render(nodes,depth=0) {
     for (const node of nodes??[]) {
@@ -227,8 +232,10 @@ export async function richPdf(pdf,store,org,doc,fonts) {
           await render(rest,depth+1);
         }
       } else if (node.type==='image') {
-        const image=await pdf.embedPng(await imageData(store,org,node));
-        const scale=Math.min((node.attrs.width??480)*.75/image.width,(pageWidth-2*margin)/image.width,Math.min(550,pageHeight-2*margin-15)/image.height,1);
+        const key=node.attrs.src;
+        if (!images.has(key)) images.set(key,await pdf.embedPng(await imageData(store,org,node)));
+        const image=images.get(key);
+        const scale=Math.min((node.attrs.width??480)*.75/image.width,(pageWidth-2*margin)/image.width,Math.min(550,top-minimumBottom-10)/image.height,1);
         const w=image.width*scale,h=image.height*scale;
         reserve(h+10);
         page.drawImage(image,{x:margin,y:y-h,width:w,height:h});
@@ -241,7 +248,7 @@ export async function richPdf(pdf,store,org,doc,fonts) {
         for (const row of rows) {
           const cells=(row.content??[]).map(cell=>{
             const width=part*(cell.attrs?.colspan??1);
-            const inline=block=>['text','hardBreak'].includes(block.type)?[block]:(block.content??[]).flatMap(inline);
+            const inline=block=>['text','variable','hardBreak'].includes(block.type)?[block]:(block.content??[]).flatMap(inline);
             const text=(cell.content??[]).flatMap((block,i)=>[...(i?[{type:'hardBreak'}]:[]),...inline(block)]);
             const base={...normal,bold:cell.type==='tableHeader'};
             return {width,base,lines:wrapped(text,width-10,base),header:cell.type==='tableHeader'};
@@ -251,7 +258,7 @@ export async function richPdf(pdf,store,org,doc,fonts) {
             const lineMetrics=index=>Math.max(15,...cells.map(cell=>cell.lines[index]?height(cell.lines[index],cell.base):15));
             reserve(lineMetrics(from)+10);
             let to=from,h=10;
-            while (to<lineCount&&(y-h-lineMetrics(to)>=margin||to===from)) h+=lineMetrics(to++);
+            while (to<lineCount&&(y-h-lineMetrics(to)>=bottom||to===from)) h+=lineMetrics(to++);
             let x=margin;
             for (const cell of cells) {
               page.drawRectangle({x,y:y-h,width:cell.width,height:h,borderWidth:.5,borderColor:rgb(.6,.64,.7),...(cell.header?{color:rgb(.93,.95,.98)}:{})});
@@ -270,7 +277,33 @@ export async function richPdf(pdf,store,org,doc,fonts) {
       }
     }
   }
-  add();
-  await render(doc.content);
-  return {margin,add,current:()=>({page,y})};
+  async function run() {
+    pageCount=0;
+    add();
+    await render(doc.content);
+    return pageCount;
+  }
+  const normalPages=await run();
+  const manual=doc.content?.some(node=>node.type==='pageBreak');
+  if (normalPages>1 && !manual) {
+    // Preserve font sizes and margins. Only tighten vertical rhythm.
+    lineSpacing=1.32;
+    paragraphGap=3;
+    if (await run()>1) {
+      lineSpacing=1.45;
+      paragraphGap=5;
+      let low=minimumBottom;
+      let high=top-25;
+      // Find the smallest usable height that preserves the original page count.
+      for (let attempt=0;attempt<9;attempt++) {
+        bottom=(low+high)/2;
+        if (await run()<=normalPages) low=bottom;
+        else high=bottom;
+      }
+      bottom=low;
+    }
+  }
+  measuring=false;
+  await run();
+  return {margin,current:()=>({page,y})};
 }

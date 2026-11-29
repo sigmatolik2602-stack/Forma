@@ -299,3 +299,31 @@ test('rich editor exports its formatting, tables and page breaks and preserves i
   const invalid=await request('/documents','POST',{...payload,rich:{type:'doc',content:[{type:'image',attrs:{src:'https://example.test/external.png'}}]}});
   assert.equal(invalid.status,422);
 });
+
+test('PDF fits near-overflow text and balances continuation pages',async()=>{
+  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  async function print(count) {
+    const content=Array.from({length:count},(_,index)=>({
+      type:'paragraph',content:[{type:'text',text:'Пункт '+(index+1)}]
+    }));
+    const result=await request('/documents/preview','POST',{
+      title:'Справка',language:'ru',mode:'flow',rich:{type:'doc',content}
+    });
+    assert.equal(result.status,200);
+    const loading=getDocument({data:new Uint8Array(result.data)});
+    try {
+      const pdf=await loading.promise;
+      return await Promise.all(Array.from({length:pdf.numPages},async(_,index)=>{
+        const page=await pdf.getPage(index+1);
+        return (await page.getTextContent()).items.map(item=>item.str).join('');
+      }));
+    } finally { await loading.destroy(); }
+  }
+  assert.equal((await print(36)).length,1);
+  const pages=await print(46);
+  assert.equal(pages.length,2);
+  const counts=pages.map(text=>[...text.matchAll(/Пункт/g)].length);
+  assert.equal(counts[0]+counts[1],46);
+  assert.ok(Math.abs(counts[0]-counts[1])<=2,JSON.stringify(counts));
+  assert.match(pages[1],/Продолжение документа.*2 \/ 2/);
+});

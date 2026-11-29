@@ -267,9 +267,8 @@ export async function pdfBytes(store,doc,baseUrl) {
       }
     }
   } else if (richSource) {
-    const layout=await richPdf(pdf,store,doc.org,normalizeRich(richSource),{normal,bold,italic,boldItalic});
+    const layout=await richPdf(pdf,store,doc.org,normalizeRich(richSource),{normal,bold,italic,boldItalic},{closingHeight:qr?83:0});
     if (qr) {
-      if(layout.current().y<128) layout.add();
       const {page,y}=layout.current();
       page.drawText(doc.number,{x:layout.margin,y:y-13,font:normal,size:10});
       page.drawImage(qr,{x:layout.margin,y:y-78,width:60,height:60});
@@ -295,6 +294,18 @@ export async function pdfBytes(store,doc,baseUrl) {
       if (y<135) add();
       draw(doc.number,normal,10); p.drawImage(qr,{x:58,y:y-62,width:60,height:60});
     }
+  }
+  if (!layout && pdf.getPageCount()>1) {
+    const labels={ru:'Продолжение документа',uz:'Hujjatning davomi',en:'Document continued'};
+    const pages=pdf.getPages();
+    pages.forEach((page,index)=>{
+      const label=index===0?'':(labels[doc.language]??labels.ru)+(doc.number?' № '+doc.number:'');
+      const footer=[label,(index+1)+' / '+pages.length].filter(Boolean).join('   ·   ');
+      page.drawText(footer,{
+        x:(page.getWidth()-normal.widthOfTextAtSize(footer,9))/2,y:15,
+        size:9,font:normal,color:rgb(.3,.34,.4)
+      });
+    });
   }
   return Buffer.from(await pdf.save());
 }

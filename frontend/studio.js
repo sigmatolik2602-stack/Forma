@@ -222,13 +222,16 @@ window.FormaStudio = (() => {
       const files = (label,slot) => `<label class="studio-upload">${esc(label)}<input type="file"
         accept="image/png,image/jpeg,.svg,.pdf" data-studio-file="${slot}"></label>`;
       const active = selection();
+      const transferLabel={ru:'На следующий лист',en:'Move to next page',uz:'Keyingi sahifaga'}[lang];
       const groupActions=['left','center','right','top','middle','bottom','distribute-x','distribute-y'];
       const properties = active.length>1 ? `<p>${geometryWords[2]}: ${active.length}</p><div class="actions">
         ${groupActions.map((key,index)=>action('group:'+key,geometryWords[index+3],movable().length<(index>=6?3:2))).join('')}
+        ${action('move-next-page',transferLabel,movable().length!==active.length)}
         </div>` : e ? `
         <div class="studio-property-actions">
           ${action('lock',e.locked ? tools.unlocked : tools.locked)}
           ${action('visibility',e.hidden ? tools.visible : tools.hidden)}
+          ${action('move-next-page',transferLabel,e.locked||e.hidden)}
         </div>
         <fieldset ${e.locked?'disabled':''} class="studio-fields">
         <label class="studio-text">${pageWords[3]}<input maxlength="100" data-studio-field="name" value="${esc(e.name??'')}"></label>
@@ -327,7 +330,24 @@ window.FormaStudio = (() => {
         markDirty();
       } else {
         const before = structuredClone(layout);
-        if (key.startsWith('group:')) {
+        if (key==='move-next-page') {
+          const items=movable();
+          const next=layout.pages[pageIndex];
+          if (!items.length || (!next && layout.pages.length>=11)) return;
+          const target=next??{width:canvas.width,height:canvas.height,background:'#ffffff',elements:[]};
+          const box=bounds(items);
+          if (target.elements.length+items.length>60 ||
+              box.right-box.x>target.width || box.bottom-box.y>target.height) return;
+          const occupied=target.elements.filter(item=>!item.hidden && item.slot!=='background');
+          const start=occupied.length?Math.max(...occupied.map(item=>item.y+item.height))+5:10;
+          if (start+box.bottom-box.y>target.height) return;
+          const dx=Math.min(box.x,target.width-(box.right-box.x))-box.x;
+          canvas.elements=canvas.elements.filter(item=>!items.includes(item));
+          for (const item of items) { item.x+=dx; item.y+=start-box.y; }
+          target.elements.push(...items);
+          if (!next) layout.pages.push(target);
+          pageIndex++;
+        } else if (key.startsWith('group:')) {
           const items=movable(), edge=key.split(':')[1], box=bounds(items);
           if (edge.startsWith('distribute-')) {
             const horizontal=edge.endsWith('x'), pos=horizontal?'x':'y', dim=horizontal?'width':'height';
