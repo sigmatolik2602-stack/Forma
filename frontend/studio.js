@@ -289,6 +289,16 @@ window.FormaStudio = (() => {
         ${action('duplicate',tools.duplicate,canvas.elements.length>=60)}${action('center',tools.center)}
         ${layerActions}${action('raise',controls[4],canvas.elements.at(-1) === e)}${action('lower',controls[5],canvas.elements[0] === e)}${action('remove',label(7))}
         </fieldset>` : `<p class="muted">${tools.empty}</p>`;
+      const libraryTools = kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:logo',controls[0],canvas.elements.length>=60) + action('add:heading',geometryWords[12],canvas.elements.length>=60) + action('add:variable_text',geometryWords[13],canvas.elements.length>=60) + action('add:stamp',geometryWords[14],canvas.elements.length>=60) + action('add:table',tableLabels[0],canvas.elements.length >= 60) + action('add:rectangle',tools.rectangle,canvas.elements.length >= 60) + action('add:ellipse',tools.ellipse,canvas.elements.length >= 60) +
+        action('add-page',tableLabels[5],layout.pages.length >= 11) + action('remove-page',tableLabels[6],layout.pages.length===0) +
+        action('duplicate-page',pageWords[0],layout.pages.length>=11) + action('page-up',pageWords[1],pageIndex===0) +
+        action('page-down',pageWords[2],pageIndex===layout.pages.length) +
+        (canvas.elements.length < 60 ? files(imageLabel,'image')+files(tools.icon,'icon')+files(controls[0],'logo')+files(controls[1],'background') : '') +
+        `<label>${geometryWords[0]}<select data-canvas-grid>${[0,5,10].map(n=>`<option value="${n}" ${n===grid?'selected':''}>${n?n+' mm':'—'}</option>`).join('')}</select></label>
+        <label><input type="checkbox" data-canvas-guides ${smart?'checked':''}>${geometryWords[1]}</label>
+        <label><input type="checkbox" data-canvas-safe ${safeArea?'checked':''}>${pageWords[4]}</label>
+        <label>${controls[2]}<input type="color" data-studio-field="background" value="${esc(canvas.background ?? '#ffffff')}"></label>` +
+        `<label>${label(8)}<select data-studio-field="page">${isPreset ? '' : '<option selected>mm</option>'}${pageOptions}</select></label>`;
       container.innerHTML = `<div class="studio-toolbar actions"><label>${label(8)}<select data-studio-page>${[layout,...layout.pages].map((_,index) =>
           `<option value="${index}" ${pageIndex === index ? 'selected' : ''}>${index+1}</option>`).join('')}</select></label>
         <div class="studio-view-tools" role="group" aria-label="${tools.zoom}">
@@ -297,24 +307,23 @@ window.FormaStudio = (() => {
           <button type="button" data-studio="zoom-in" aria-label="${tools.zoom} +">+</button>
           ${action('fit-view',fitLabel)}${action('hand',handLabel)}
         </div>
-        ${locked ? '' :
-        kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:logo',controls[0],canvas.elements.length>=60) + action('add:heading',geometryWords[12],canvas.elements.length>=60) + action('add:variable_text',geometryWords[13],canvas.elements.length>=60) + action('add:stamp',geometryWords[14],canvas.elements.length>=60) + action('add:table',tableLabels[0],canvas.elements.length >= 60) + action('add:rectangle',tools.rectangle,canvas.elements.length >= 60) + action('add:ellipse',tools.ellipse,canvas.elements.length >= 60) +
-        action('add-page',tableLabels[5],layout.pages.length >= 11) + action('remove-page',tableLabels[6],layout.pages.length===0) +
-        action('duplicate-page',pageWords[0],layout.pages.length>=11) + action('page-up',pageWords[1],pageIndex===0) +
-        action('page-down',pageWords[2],pageIndex===layout.pages.length) +
-        action('undo',label(5),!model.canUndo) + action('redo',label(6),!model.canRedo) +
-        (canvas.elements.length < 60 ? files(imageLabel,'image')+files(tools.icon,'icon')+files(controls[0],'logo')+files(controls[1],'background') : '') +
-        `<label>${geometryWords[0]}<select data-canvas-grid>${[0,5,10].map(n=>`<option value="${n}" ${n===grid?'selected':''}>${n?n+' mm':'—'}</option>`).join('')}</select></label>
-        <label><input type="checkbox" data-canvas-guides ${smart?'checked':''}>${geometryWords[1]}</label>
-        <label><input type="checkbox" data-canvas-safe ${safeArea?'checked':''}>${pageWords[4]}</label>
-        <label>${controls[2]}<input type="color" data-studio-field="background" value="${esc(canvas.background ?? '#ffffff')}"></label>` +
-        `<label>${label(8)}<select data-studio-field="page">${isPreset ? '' : '<option selected>mm</option>'}${pageOptions}</select></label>`}</div>
-        <div class="studio-workspace"><div class="studio-viewport"><div class="studio-board" style="--canvas-ratio:${canvas.width/canvas.height}">${locked?'':ruler(true)+ruler(false)}<svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
+        ${locked?'':action('undo',label(5),!model.canUndo)+action('redo',label(6),!model.canRedo)}</div>
+        <div class="studio-workspace ${locked?'':'studio-design-layout'}">
+          ${locked?'':`<aside class="studio-library">
+            <label>${controls[3]}<select data-studio-select size="${Math.min(6,Math.max(2,canvas.elements.length+1))}">
+              <option value="">—</option>${canvas.elements.slice().reverse().map(item=>`<option value="${item.id}" ${item.id===selected?'selected':''}>
+                ${esc(item.name || (item.slot==='logo'?controls[0]:item.slot==='background'?controls[1]:
+                  (item.text.split('\n')[0].slice(0,55)||item.kind)))}</option>`).join('')}
+            </select></label>
+            <div class="studio-library-tools actions">${libraryTools}</div>
+          </aside>`}
+        <div class="studio-viewport"><div class="studio-board" style="--canvas-ratio:${canvas.width/canvas.height}">${locked?'':ruler(true)+ruler(false)}<svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
           ${boardMarkup()}
-        </svg></div></div>${locked ? '' : `<div class="studio-inspector"><label>${controls[3]}<select data-studio-select>
-          <option value="">—</option>${canvas.elements.slice().reverse().map(item => `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>
-          ${esc(item.name || (item.slot === 'logo' ? controls[0] : item.slot === 'background' ? controls[1] : (item.text.split('\n')[0].slice(0,55) || item.kind)))}</option>`).join('')}
-          </select></label><div class="studio-properties">${properties}</div></div>`}</div>`;
+        </svg></div></div>${locked?'':`<aside class="studio-inspector">
+          <div class="studio-properties">${properties}</div></aside>`}</div>`;
+      const viewport=container.querySelector('.studio-viewport');
+      const top=viewport.getBoundingClientRect().top+window.scrollY;
+      viewport.style.setProperty('--studio-stage-top',Math.ceil(top)+'px');
       updateView();
     }
     function drawElement(e, active) {

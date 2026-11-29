@@ -222,3 +222,36 @@ dialog .document-row button { white-space: normal; }
 }
 .editor-page .studio-toolbar label, .editor-page .studio-inspector label { min-width: 0; }
 .editor-page .studio-toolbar input[type=file] { max-width: min(12rem, 65vw); }
+
+.editor-page .studio-design-layout {
+  grid-template-columns: minmax(150px, 188px) minmax(0, 1fr) minmax(182px, 232px);
+  gap: 8px;
+  align-items: stretch;
+}
+.studio-library, .editor-page .studio-design-layout .studio-inspector {
+  min-width: 0;
+  max-height: max(230px, calc(100dvh - 220px));
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px;
+  background: var(--base);
+}
+.studio-library select { width: 100%; margin-block: 5px 9px; }
+.studio-library option { padding: 4px; }
+.studio-library-tools { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.studio-library-tools button, .studio-library-tools label { font-size: 12px; }
+.studio-library-tools label { flex-basis: 100%; min-width: 0; }
+.studio-library-tools input[type=file] { max-width: 100%; }
+.editor-page .studio-design-layout .studio-viewport {
+  height: max(230px, calc(100dvh - var(--studio-stage-top, 220px) - 16px));
+  background-color: #e9edf4;
+  background-image: radial-gradient(#a1adc1 0.65px, transparent 0.65px);
+  background-size: 14px 14px;
+}
+.editor-page .studio-design-layout .studio-board { box-shadow: 0 7px 24px #25334d29; }
+@media (max-width: 900px) {
+  .editor-page .studio-design-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .editor-page .studio-design-layout .studio-viewport { grid-row: 1; grid-column: 1 / -1; }
+  .studio-library, .editor-page .studio-design-layout .studio-inspector { max-height: 32dvh; }
+}
