@@ -45,6 +45,8 @@ window.FormaStudio = (() => {
     let pageIndex = 0;
     let canvas = layout;
     let selected = null;
+    let zoom = 'fit';
+    container.tabIndex = locked ? -1 : 0;
     const past = [], future = [];
     const label = (key) => names[key];
     const tableLabels = {
@@ -57,12 +59,27 @@ window.FormaStudio = (() => {
       en:['Logo','Page background','Background color','Page elements','Raise','Lower','Bold'],
       uz:['Logotip','Sahifa foni','Fon rangi','Sahifa elementlari','Yuqoriga','Pastga','Qalin']
     }[lang] ?? [];
+    const tools = {
+      ru:{icon:'Загрузить иконку',rectangle:'Прямоугольник',ellipse:'Овал',duplicate:'Копировать элемент',locked:'Закрепить',unlocked:'Разблокировать',hidden:'Скрыть',visible:'Показать',fill:'Заливка',noFill:'Убрать заливку',opacity:'Непрозрачность',zoom:'Масштаб',fit:'По ширине',center:'По центру страницы',empty:'Нажмите на элемент или выберите слой'},
+      en:{icon:'Upload icon',rectangle:'Rectangle',ellipse:'Ellipse',duplicate:'Duplicate element',locked:'Lock',unlocked:'Unlock',hidden:'Hide',visible:'Show',fill:'Fill',noFill:'Remove fill',opacity:'Opacity',zoom:'Zoom',fit:'Fit width',center:'Center on page',empty:'Select an element on the page or from the layer list'},
+      uz:{icon:'Belgi yuklash',rectangle:'To‘rtburchak',ellipse:'Oval',duplicate:'Elementdan nusxa olish',locked:'Qulflash',unlocked:'Qulfni ochish',hidden:'Yashirish',visible:'Ko‘rsatish',fill:'To‘ldirish',noFill:'To‘ldirishni olib tashlash',opacity:'Shaffoflik',zoom:'Masshtab',fit:'Eniga mos',center:'Sahifa o‘rtasiga',empty:'Sahifa yoki ro‘yxatdan element tanlang'}
+    }[lang] ?? {};
     const imageLabel = {ru:'Изображение',en:'Image',uz:'Rasm'}[lang] ?? 'Изображение';
     const action = (key, name, disabled = false) =>
       `<button type="button" data-studio="${key}" ${disabled ? 'disabled' : ''}>${esc(name)}</button>`;
     const unit = (name, title, value, min, max) =>
-      `<label>${esc(title)}<input data-studio-field="${name}" type="number" min="${min}" max="${max}" step="${['rows','columns'].includes(name) ? 1 : '0.1'}" value="${value}"></label>`;
+      `<label>${esc(title)}<input data-studio-field="${name}" type="number" min="${min}" max="${max}" step="${['rows','columns'].includes(name) ? 1 : 'any'}" value="${value}"></label>`;
     function current() { return canvas.elements.find((item) => item.id === selected); }
+    const boardMarkup = () => `<rect width="${canvas.width}" height="${canvas.height}" fill="${esc(canvas.background ?? '#ffffff')}"/>` +
+      canvas.elements.map(item=>drawElement(item,item.id===selected)).join('');
+    function redrawBoard() { container.querySelector('[data-board]').innerHTML=boardMarkup(); }
+    function duplicate(item) {
+      if (!item || item.locked || canvas.elements.length>=60) return;
+      const {id:old,...fields}=structuredClone(item);
+      const copied=element(item.kind,{...fields,slot:['logo','background'].includes(item.slot)?null:item.slot,
+        x:Math.min(canvas.width-item.width,item.x+4),y:Math.min(canvas.height-item.height,item.y+4)});
+      canvas.elements.push(copied); selected=copied.id;
+    }
     function commit(before) {
       past.push(before);
       if (past.length > 75) past.shift();
@@ -78,8 +95,12 @@ window.FormaStudio = (() => {
       const isPreset = Object.values(sizes).some(([w,h]) => w === canvas.width && h === canvas.height);
       const files = (label,slot) => `<label class="studio-upload">${esc(label)}<input type="file"
         accept="image/png,image/jpeg,.svg,.pdf" data-studio-file="${slot}"></label>`;
-      const background = () => `<rect width="${canvas.width}" height="${canvas.height}" fill="${esc(canvas.background ?? '#ffffff')}"/>`;
       const properties = e ? `
+        <div class="studio-property-actions">
+          ${action('lock',e.locked ? tools.unlocked : tools.locked)}
+          ${action('visibility',e.hidden ? tools.visible : tools.hidden)}
+        </div>
+        <fieldset ${e.locked?'disabled':''} class="studio-fields">
         ${unit('x','X · mm',e.x,0,600)}${unit('y','Y · mm',e.y,0,600)}
         ${unit('width',label(9)+' · mm',e.width,1,600)}${unit('height',label(10)+' · mm',e.height,1,600)}
         ${e.kind === 'table' ? `${unit('rows',tableLabels[1],e.cells.length,1,15)}
@@ -92,32 +113,39 @@ window.FormaStudio = (() => {
           ${unit('size',label(11),e.size,6,96)}<label><input type="checkbox" data-studio-field="bold" ${e.bold ? 'checked' : ''}>${controls[6]}</label><label>${label(13)}<select data-studio-field="align">
           ${['L','C','R'].map((align) => `<option ${align === e.align ? 'selected' : ''}>${align}</option>`).join('')}</select></label>` : ''}
         <label>${label(12)}<input type="color" data-studio-field="color" value="${e.color}"></label>
-        ${action('raise',controls[4],canvas.elements.at(-1) === e)}${action('lower',controls[5],canvas.elements[0] === e)}${action('remove',label(7))}` : `<p class="muted">${label(14)}</p>`;
+        ${['frame','rectangle','ellipse'].includes(e.kind) ? `<label>${tools.fill}<input type="color" data-studio-field="fill" value="${e.fill ?? '#e2e8f0'}"></label>
+          ${e.fill ? action('no-fill',tools.noFill) : ''}` : ''}
+        <label>${tools.opacity}<input type="range" min=".05" max="1" step=".05" data-studio-field="opacity" value="${e.opacity ?? 1}"></label>
+        ${action('duplicate',tools.duplicate,canvas.elements.length>=60)}${action('center',tools.center)}
+        ${action('raise',controls[4],canvas.elements.at(-1) === e)}${action('lower',controls[5],canvas.elements[0] === e)}${action('remove',label(7))}
+        </fieldset>` : `<p class="muted">${tools.empty}</p>`;
       container.innerHTML = `<div class="studio-toolbar actions"><label>${label(8)}<select data-studio-page>${[layout,...layout.pages].map((_,index) =>
           `<option value="${index}" ${pageIndex === index ? 'selected' : ''}>${index+1}</option>`).join('')}</select></label>
+        <label>${tools.zoom}<select data-studio-zoom>${['fit','60','80','125','150','200'].map(level=>
+          `<option value="${level}" ${zoom===level?'selected':''}>${level==='fit'?tools.fit:level+'%'}</option>`).join('')}</select></label>
         ${locked ? '' :
-        kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:table',tableLabels[0],canvas.elements.length >= 60) +
+        kinds.map((kind,index) => action('add:'+kind,label(index),canvas.elements.length >= 60)).join('') + action('add:table',tableLabels[0],canvas.elements.length >= 60) + action('add:rectangle',tools.rectangle,canvas.elements.length >= 60) + action('add:ellipse',tools.ellipse,canvas.elements.length >= 60) +
         action('add-page',tableLabels[5],layout.pages.length >= 11) + action('remove-page',tableLabels[6],pageIndex === 0) +
         action('undo',label(5),!past.length) + action('redo',label(6),!future.length) +
-        (canvas.elements.length < 60 ? files(imageLabel,'image')+files(controls[0],'logo')+files(controls[1],'background') : '') +
+        (canvas.elements.length < 60 ? files(imageLabel,'image')+files(tools.icon,'icon')+files(controls[0],'logo')+files(controls[1],'background') : '') +
         `<label>${controls[2]}<input type="color" data-studio-field="background" value="${esc(canvas.background ?? '#ffffff')}"></label>` +
         `<label>${label(8)}<select data-studio-field="page">${isPreset ? '' : '<option selected>mm</option>'}${pageOptions}</select></label>`}</div>
-        <div class="studio-workspace"><div class="studio-board"><svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
-          ${background()}
-          ${canvas.elements.map((item) => drawElement(item, item.id === selected)).join('')}
-        </svg></div>${locked ? '' : `<div class="studio-inspector"><label>${controls[3]}<select data-studio-select>
+        <div class="studio-workspace"><div class="studio-viewport"><div class="studio-board" data-zoom="${zoom}"><svg data-board role="img" aria-label="${canvasLabel}" viewBox="0 0 ${canvas.width} ${canvas.height}">
+          ${boardMarkup()}
+        </svg></div></div>${locked ? '' : `<div class="studio-inspector"><label>${controls[3]}<select data-studio-select>
           <option value="">—</option>${canvas.elements.slice().reverse().map(item => `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>
           ${esc(item.slot === 'logo' ? controls[0] : item.slot === 'background' ? controls[1] : (item.text.split('\n')[0].slice(0,55) || item.kind))}</option>`).join('')}
           </select></label><div class="studio-properties">${properties}</div></div>`}</div>`;
     }
     function drawElement(e, active) {
+      if (e.hidden) return '';
       const {x,y,width:w,height:h,color:c} = e;
       const angle = e.align === 'C' ? ['middle',x+w/2] : e.align === 'R' ? ['end',x+w-2] : ['start',x+2];
       const lines = wrap(e.text,w-4,e.size,e.bold);
       const text = `<clipPath id="clip-${e.id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath>
         <text fill="${c}" font-weight="${e.bold ? 700 : 400}" font-size="${e.size * .3528}" text-anchor="${angle[0]}" clip-path="url(#clip-${e.id})" pointer-events="none">
         ${lines.map((line,index) => `<tspan x="${angle[1]}" y="${y + e.size * .45 * (index+1)}">${esc(line)}</tspan>`).join('')}</text>`;
-      const frame = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${c}" stroke-width=".35"/>`;
+      const frame = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${e.fill ?? 'none'}" stroke="${c}" stroke-width=".35"/>`;
       const line = `<line x1="${x}" x2="${x+w}" y1="${y+h}" y2="${y+h}" stroke="${c}" stroke-width=".35"/>`;
       const qr = frame + `<text x="${x+w/2}" y="${y+h/2}" dominant-baseline="middle" text-anchor="middle" font-size="5" fill="${c}">QR</text>`;
       const image = e.asset_id ? `<image href="/api/v1/assets/${esc(e.asset_id)}" x="${x}" y="${y}" width="${w}" height="${h}"/>` : '';
@@ -131,10 +159,13 @@ window.FormaStudio = (() => {
             `<tspan x="${cx+1}" y="${cy+1+e.size*.45*(index+1)}">${esc(part)}</tspan>`).join('')}</text>`;
       }).join('')).join('') : '';
       const logo = `<text x="${x}" y="${y+e.size*.36}" fill="${c}" font-weight="700" font-size="${e.size*.3528}">Atlas</text>`;
-      const shape = {text,frame,line,signature:text+line,qr,image,table,logo}[e.kind];
+      const ellipse=`<ellipse cx="${x+w/2}" cy="${y+h/2}" rx="${w/2}" ry="${h/2}" fill="${e.fill ?? 'none'}" stroke="${c}" stroke-width=".35"/>`;
+      const shape = {text,frame,line,signature:text+line,qr,image,table,logo,rectangle:frame,ellipse}[e.kind];
       const hit = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" stroke="${active ? '#2563eb' : 'transparent'}"
-        stroke-width=".6" pointer-events="${e.kind === 'frame' ? 'stroke' : 'all'}"/>`;
-      return `<g data-element="${e.id}">${shape}${hit}</g>`;
+        stroke-width=".6" pointer-events="${(e.kind === 'frame' || e.slot === 'background') ? 'stroke' : 'all'}"/>`;
+      const grip = active && !e.locked && !locked
+        ? `<circle data-resize cx="${x+w}" cy="${y+h}" r="2" fill="#2563eb" stroke="white" stroke-width=".4"/>` : '';
+      return `<g data-element="${e.id}"><g opacity="${e.opacity ?? 1}">${shape}</g>${hit}${grip}</g>`;
     }
     container.addEventListener('click', (event) => {
       const key = event.target.closest('[data-studio]')?.dataset.studio;
@@ -156,6 +187,18 @@ window.FormaStudio = (() => {
           layout.pages.splice(pageIndex-1,1);
           pageIndex--;
           selected = null;
+        } else if (key === 'lock' || key === 'visibility') {
+          const item=current();
+          if (key==='lock') item.locked=!item.locked;
+          else item.hidden=!item.hidden;
+        } else if (key === 'duplicate') {
+          duplicate(current());
+        } else if (key === 'no-fill') {
+          current().fill=null;
+        } else if (key === 'center') {
+          const item=current();
+          item.x=(canvas.width-item.width)/2;
+          item.y=(canvas.height-item.height)/2;
         } else if (key === 'raise' || key === 'lower') {
           const index = canvas.elements.indexOf(current());
           const other = index + (key === 'raise' ? 1 : -1);
@@ -168,6 +211,7 @@ window.FormaStudio = (() => {
         } else if (key.startsWith('add:')) {
           const kind = key.split(':')[1];
           const item = element(kind,{width:Math.min(canvas.width-20,kind==='qr' ? 25 : 70),height:kind === 'table' ? 36 : 20});
+          if (kind === 'rectangle' || kind === 'ellipse') item.fill='#e2e8f0';
           if (kind === 'table') Object.assign(item,{cells:[['',''],['','']],header:true,size:11});
           if (kind === 'text' || kind === 'signature') item.text = label(kinds.indexOf(kind));
           canvas.elements.push(item);
@@ -178,6 +222,11 @@ window.FormaStudio = (() => {
       draw();
     });
     container.addEventListener('change', async (event) => {
+      if (event.target.matches('[data-studio-zoom]')) {
+        zoom=event.target.value;
+        container.querySelector('.studio-board').dataset.zoom=zoom;
+        return;
+      }
       if (event.target.matches('[data-studio-select]')) {
         selected = event.target.value;
         draw();
@@ -194,10 +243,7 @@ window.FormaStudio = (() => {
         const before = structuredClone(layout);
         current().cells[row][col] = event.target.value;
         commit(before);
-        // Update the board without removing the focused cell editor.
-        const board = container.querySelector('[data-board]');
-        board.innerHTML = `<rect width="${canvas.width}" height="${canvas.height}" fill="${esc(canvas.background ?? '#ffffff')}"/>` +
-          canvas.elements.map(item => drawElement(item,item.id === selected)).join('');
+        redrawBoard();
         return;
       }
       if (event.target.matches('[data-studio-file]')) {
@@ -215,7 +261,7 @@ window.FormaStudio = (() => {
           const slot = input.dataset.studioFile;
           const previous = canvas.elements.find(item => item.slot === slot);
           const scale = Math.min(Math.min(90,canvas.width-20) / asset.width, Math.min(65,canvas.height-20) / asset.height);
-          const geometry = slot === 'background'
+          const geometry = slot === 'icon' ? {width:14,height:14,slot} : slot === 'background'
             ? {x:0,y:0,width:canvas.width,height:canvas.height,slot}
             : slot === 'logo'
               ? {x:15,y:14,width:Math.min(68,canvas.width-15),height:17,slot}
@@ -224,7 +270,7 @@ window.FormaStudio = (() => {
           if (previous && slot === 'logo') {
             for (const key of ['x','y','width','height']) item[key] = previous[key];
           }
-          if (previous) canvas.elements.splice(canvas.elements.indexOf(previous),1,item);
+          if (previous && slot !== 'icon') canvas.elements.splice(canvas.elements.indexOf(previous),1,item);
           else if (slot === 'background') canvas.elements.unshift(item);
           else canvas.elements.push(item);
           selected = item.id;
@@ -235,7 +281,7 @@ window.FormaStudio = (() => {
         return;
       }
       const field = event.target.dataset.studioField;
-      if (!field || locked) return;
+      if (!field || locked || (current()?.locked && !['background','page'].includes(field))) return;
       const before = structuredClone(layout);
       if (field === 'background') canvas.background = event.target.value;
       else if (field === 'page' && sizes[event.target.value]) {
@@ -249,7 +295,7 @@ window.FormaStudio = (() => {
         Object.assign(canvas,{width,height});
       } else if (current() && field !== 'page') {
         const item = current();
-        const numeric = event.target.type === 'number';
+        const numeric = ['number','range'].includes(event.target.type);
         if (!event.target.checkValidity()) {
           draw();
           return;
@@ -277,24 +323,63 @@ window.FormaStudio = (() => {
       if (!hit) return;
       const rect = hit.closest('svg').getBoundingClientRect();
       selected = hit.dataset.element;
+      const item=current();
+      container.focus({preventScroll:true});
+      if (item.locked) {draw();return;}
       drag = {id:event.pointerId,originX:event.clientX,originY:event.clientY,scale:canvas.width/rect.width,
-              x:current().x,y:current().y,before:structuredClone(layout)};
+              x:item.x,y:item.y,width:item.width,height:item.height,resize:event.target.hasAttribute('data-resize'),before:structuredClone(layout)};
       container.setPointerCapture(event.pointerId);
       draw();
     });
     container.addEventListener('pointermove',(event) => {
       if (drag?.id !== event.pointerId) return;
       const item = current();
-      item.x = Math.min(canvas.width-item.width,Math.max(0,Math.round(drag.x+(event.clientX-drag.originX)*drag.scale)));
-      item.y = Math.min(canvas.height-item.height,Math.max(0,Math.round(drag.y+(event.clientY-drag.originY)*drag.scale)));
-      draw();
+      const dx=(event.clientX-drag.originX)*drag.scale,dy=(event.clientY-drag.originY)*drag.scale;
+      if (drag.resize) {
+        item.width = Math.min(canvas.width-item.x,Math.max(2,Math.round(drag.width+dx)));
+        item.height = Math.min(canvas.height-item.y,Math.max(2,Math.round(drag.height+dy)));
+      } else {
+        item.x = Math.min(canvas.width-item.width,Math.max(0,Math.round(drag.x+dx)));
+        item.y = Math.min(canvas.height-item.height,Math.max(0,Math.round(drag.y+dy)));
+      }
+      redrawBoard();
     });
     function endDrag(event) {
       if (drag?.id !== event.pointerId) return;
-      if (drag.x !== current().x || drag.y !== current().y) commit(drag.before);
+      const item=current();
+      if (event.type==='pointercancel') layout=drag.before;
+      else if (['x','y','width','height'].some(key=>drag[key]!==item[key])) commit(drag.before);
       drag = null;
       draw();
     }
+    container.addEventListener('keydown',event=>{
+      if (locked || event.target.closest('input, textarea, select, button')) return;
+      const modifier=event.metaKey||event.ctrlKey, key=event.key.toLowerCase();
+      if (modifier&&(key==='z'||key==='y')) {
+        event.preventDefault();
+        const button=key==='y'||event.shiftKey?'redo':'undo';
+        container.querySelector('[data-studio="'+button+'"]')?.click();
+        return;
+      }
+      const item=current();
+      if (!item||item.locked) return;
+      if (modifier&&key==='d') {
+        event.preventDefault();
+        container.querySelector('[data-studio="duplicate"]')?.click();
+      } else if (key==='delete'||key==='backspace') {
+        event.preventDefault();
+        container.querySelector('[data-studio="remove"]')?.click();
+      } else if (key.startsWith('arrow')) {
+        event.preventDefault();
+        const before=structuredClone(layout),step=event.shiftKey?5:1;
+        const x=key==='arrowleft'?-step:key==='arrowright'?step:0;
+        const y=key==='arrowup'?-step:key==='arrowdown'?step:0;
+        item.x=Math.min(canvas.width-item.width,Math.max(0,item.x+x));
+        item.y=Math.min(canvas.height-item.height,Math.max(0,item.y+y));
+        commit(before);
+        draw();
+      }
+    });
     container.addEventListener('pointerup',endDrag);
     container.addEventListener('pointercancel',endDrag);
     draw();
@@ -310,5 +395,5 @@ window.FormaStudio = (() => {
     };
     return snapshot;
   }
-  return {mount};
+  return {mount,initial};
 })();

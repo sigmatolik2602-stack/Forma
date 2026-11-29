@@ -17,6 +17,10 @@ const external=async(url,options)=>{
   const body=JSON.parse(options.body);
   let data={action:'add_person',full_name:'Аида',group_name:'Python'};
   if (body.max_tokens===8) data={ok:true};
+  if (JSON.stringify(body).includes('connectivity check')) data={ready:true};
+  if (JSON.stringify(body).includes('Создай шаблон справки')) data={
+    action:'create_template',title:'Справка Atlas',body:'Текст справки',category:'reference',mode:'canvas'
+  };
   if (JSON.stringify(body).includes('голубым')) data={message:'Подготовлено',edits:[{action:'background',color:'#eef5ff'}]};
   return Response.json((url.includes('nvidia')||url.includes('openrouter.ai'))?{choices:[{message:{content:JSON.stringify(data)}}]}
     :{candidates:[{content:{parts:[{text:JSON.stringify(data)}]}}]});
@@ -130,6 +134,7 @@ test('OpenRouter is selected from Atlas environment settings and runs actions',a
   try {
     const status=await request('/ai/settings');
     assert.equal(status.data.default_provider,'openrouter');
+    assert.deepEqual((await request('/ai/check','POST',{})).data,{ready:true,provider:'openrouter',model:'openrouter/free'});
     assert.deepEqual(status.data.providers.openrouter,{configured:true,model:'openrouter/free'});
     assert.ok(!JSON.stringify(status.data).includes(process.env.OPENROUTER_API_KEY));
     const result=await request('/ai/chat','POST',{message:'Добавь участника'});
@@ -152,4 +157,38 @@ test('key punctuation passes local validation and provider errors remain distinc
   assert.equal(rejected.data.code,'ai_key_rejected');
   const invalidModel=await request('/ai/settings','PUT',{provider:'gemini',model:'bad/model',key:'synthetic.dot.key'});
   assert.equal(invalidModel.data.code,'ai_model_unavailable');
+});
+
+test('AI constructs an editable layout and creates a reusable template after confirmation',async()=>{
+  process.env.OPENROUTER_API_KEY='synthetic-design-key';
+  try {
+    const preview=await request('/ai/chat','POST',{provider:'openrouter',output_mode:'template',message:'Создай шаблон справки'});
+    assert.equal(preview.status,200,JSON.stringify(preview.data));
+    assert.equal(preview.data.destination,'template');
+    const layout=preview.data.document.layout;
+    assert.ok(layout.elements.length>=3);
+    assert.ok(layout.elements.every(element=>typeof element.id==='string'));
+    const count=(await request('/templates')).data.length;
+    const key='/ai/plans/'+preview.data.id+'/confirm';
+    const result=await request(key,'POST');
+    assert.equal(result.status,200,JSON.stringify(result.data));
+    assert.equal(result.data.action,'create_template');
+    assert.equal((await request(key,'POST')).data.template.id,result.data.template.id);
+    assert.equal((await request('/templates')).data.length,count+1);
+  } finally {delete process.env.OPENROUTER_API_KEY;}
+});
+
+test('shapes, opacity and hidden elements survive the saved document and PDF export',async()=>{
+  const shape={id:crypto.randomUUID(),kind:'ellipse',x:20,y:20,width:60,height:40,color:'#334455',fill:'#aabbff',opacity:.5};
+  const hidden={id:crypto.randomUUID(),kind:'text',x:1,y:1,width:10,height:2,text:'{{unavailable.placeholder}}',hidden:true};
+  const saved=await request('/documents','POST',{title:'Фигуры',mode:'canvas',layout:{elements:[shape,hidden]}});
+  assert.equal(saved.status,201,JSON.stringify(saved.data));
+  const data=JSON.parse(saved.data.layout);
+  assert.equal(data.elements[0].fill,shape.fill);
+  assert.equal(data.elements[0].opacity,.5);
+  const issued=await request('/documents/'+saved.data.id+'/issue','POST',{version:1});
+  assert.equal(issued.status,200,JSON.stringify(issued.data));
+  const pdf=await request('/documents/'+saved.data.id+'/pdf');
+  assert.equal(pdf.status,200,JSON.stringify(pdf.data));
+  assert.equal(pdf.data.subarray(0,4).toString(),'%PDF');
 });

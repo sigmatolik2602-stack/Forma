@@ -14,10 +14,11 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const size = z.number().min(1).max(600);
 const text = z.string().max(4000);
 const element = z.object({
-  id:z.uuid(), kind:z.enum(['text','frame','line','signature','qr','image','table','logo']), text:text.default(''),
+  id:z.uuid(), kind:z.enum(['text','frame','line','signature','qr','image','table','logo','rectangle','ellipse']), text:text.default(''),
   x:z.number().min(0).max(600), y:z.number().min(0).max(600), width:size, height:size,
   size:z.number().min(6).max(96).default(14), align:z.enum(['L','C','R']).default('L'), color:color.default('#111111'),
-  slot:z.enum(['logo','background']).nullish(), asset_id:z.uuid().nullish(), bold:z.boolean().default(false),
+  slot:z.enum(['logo','background','icon']).nullish(), fill:color.nullish(), opacity:z.number().min(.05).max(1).default(1),
+  hidden:z.boolean().default(false), locked:z.boolean().default(false), asset_id:z.uuid().nullish(), bold:z.boolean().default(false),
   cells:z.array(z.array(z.string().max(800)).min(1).max(8)).min(1).max(15).nullish(), header:z.boolean().default(false),
 }).refine(e => (e.kind === 'image') === Boolean(e.asset_id) && (e.kind === 'table') === Boolean(e.cells)
   && (!e.cells || e.cells.every(row => row.length === e.cells[0].length)));
@@ -99,6 +100,7 @@ export function issueDocument(store, user, key, version, parameters = {}, snapsh
   });
   const layout = doc.layout ? JSON.parse(doc.layout) : null;
   if (layout) for (const page of [layout,...(layout.pages ?? [])]) for (const item of page.elements) {
+    if (item.hidden) continue;
     item.text = replace(item.text);
     if (item.cells) item.cells = item.cells.map(row => row.map(replace));
   }
@@ -152,18 +154,25 @@ export async function pdfBytes(store,doc,baseUrl) {
       const page=pdf.addPage([model.width*mm,model.height*mm]);
       page.drawRectangle({x:0,y:0,width:page.getWidth(),height:page.getHeight(),color:colors(model.background)});
       for (const item of model.elements) {
+        if (item.hidden) continue;
         const x=item.x*mm,top=page.getHeight()-item.y*mm,w=item.width*mm,h=item.height*mm,y=top-h;
         const color=colors(item.color), font=item.bold?bold:normal;
         if (item.kind==='image') {
           const asset=scoped(store,'canvas_assets',item.asset_id,doc.org);
           const image=await pdf.embedPng(await readAsset(asset));
           const ratio=Math.min(w/image.width,h/image.height);
-          page.drawImage(image,{x:x+(w-image.width*ratio)/2,y:y+(h-image.height*ratio)/2,width:image.width*ratio,height:image.height*ratio});
+          page.drawImage(image,{x:x+(w-image.width*ratio)/2,y:y+(h-image.height*ratio)/2,width:image.width*ratio,height:image.height*ratio,opacity:item.opacity});
           continue;
         }
         if (item.kind==='qr') { if (qr) page.drawImage(qr,{x,y:top-Math.min(w,h),width:Math.min(w,h),height:Math.min(w,h)}); continue; }
-        if (item.kind==='frame') { page.drawRectangle({x,y,width:w,height:h,borderColor:color,borderWidth:.7}); continue; }
-        if (['line','signature'].includes(item.kind)) page.drawLine({start:{x,y},end:{x:x+w,y},color,thickness:.7});
+        if (['frame','rectangle','ellipse'].includes(item.kind)) {
+          const style={borderColor:color,borderWidth:.7,opacity:item.opacity,borderOpacity:item.opacity,
+            ...(item.fill?{color:colors(item.fill)}:{})};
+          if (item.kind==='ellipse') page.drawEllipse({x:x+w/2,y:y+h/2,xScale:w/2,yScale:h/2,...style});
+          else page.drawRectangle({x,y,width:w,height:h,...style});
+          continue;
+        }
+        if (['line','signature'].includes(item.kind)) page.drawLine({start:{x,y},end:{x:x+w,y},color,thickness:.7,opacity:item.opacity});
         if (item.kind==='line') continue;
         const draw=(value,left,upper,width,height,pad) => {
           const step=item.size*1.27;
@@ -172,7 +181,7 @@ export async function pdfBytes(store,doc,baseUrl) {
           rows.forEach((row,index)=>{
             const tw=font.widthOfTextAtSize(row,item.size);
             const dx=item.align==='C'?(width-tw)/2:item.align==='R'?width-tw-pad:pad;
-            page.drawText(row,{x:left+dx,y:upper-item.size-index*step,font,size:item.size,color});
+            page.drawText(row,{x:left+dx,y:upper-item.size-index*step,font,size:item.size,color,opacity:item.opacity});
           });
         };
         if (item.kind==='table') {
