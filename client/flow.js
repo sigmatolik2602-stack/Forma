@@ -71,6 +71,7 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
   const btn=(key)=>`<button type="button" data-flow="${key}" aria-label="${tr[key]}" title="${tr[key]}" class="flow-tool flow-${key}">${icons[key]??tr[key]}</button>`;
   const select=(key,options)=>`<label><span>${tr[key]}</span><select data-flow-select="${key}" aria-label="${tr[key]}">
     ${options.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label>`;
+  const pageViewLabel={ru:'Показывать листы',en:'Show pages',uz:'Sahifalarni ko‘rsatish'}[lang]??'Show pages';
   container.innerHTML=`
     ${locked?'':`<div class="rich-ribbon">
       <div class="rich-tools">${btn('undo')}${btn('redo')}</div>
@@ -86,7 +87,8 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
       </div>
       <div class="rich-tools">${select('pageSize',[['a4','A4'],['letter','Letter'],['a5','A5']])}
         ${select('orientation',[['portrait',tr.portrait],['landscape',tr.landscape]])}
-        ${select('margin',[['narrow',tr.narrow],['normal',tr.normal],['wide',tr.wide]])}</div>
+        ${select('margin',[['narrow',tr.narrow],['normal',tr.normal],['wide',tr.wide]])}
+        <label><input type="checkbox" data-flow-page-view checked> ${pageViewLabel}</label></div>
       <div class="rich-tools rich-table-tools" hidden>${['row','column','removeRow','removeColumn','removeTable'].map(btn).join('')}</div>
     </div>`}
     <div class="rich-scroll"><article class="rich-paper"><div class="rich-edit"></div></article></div>
@@ -154,6 +156,7 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
   let editorBody;
   function paginate() {
     frame = 0;
+    if (paper.classList.contains('flow-continuous')) return;
     const {height,margin} = richPageSettings(setup);
     const pageHeight = height * 4 / 3;
     const inset = margin * 4 / 3;
@@ -211,6 +214,17 @@ export function mount(container, doc, lang, locked, onEdit, upload, showError, s
   function schedulePagination() {
     if (editorBody && !frame) frame = requestAnimationFrame(paginate);
   }
+  container.querySelector('[data-flow-page-view]')?.addEventListener('change',event=>{
+    const showPages=event.target.checked;
+    paper.classList.toggle('flow-continuous',!showPages);
+    if (showPages) schedulePagination();
+    else {
+      clearBreaks();
+      setLineGaps([]);
+      paper.style.removeProperty('min-height');
+      delete paper.dataset.pages;
+    }
+  });
   function updatePage() {
     const {width,height,margin} = richPageSettings(setup);
     paper.style.setProperty('--flow-width', width + 'pt');

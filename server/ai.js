@@ -19,6 +19,14 @@ const providerId = value => {
   return value;
 };
 
+export function logAiStartup() {
+  const proxy=Boolean(process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy);
+  console.info('[AI] default=%s proxy=%s credentials=.env or organization AI settings',defaultProvider(),proxy?'enabled':'disabled');
+  for (const [provider,variable] of Object.entries(keyNames)) {
+    console.info('[AI] provider=%s %s=%s',provider,variable,process.env[variable]?.trim()?'set':'unset');
+  }
+}
+
 function encrypt(store, key) {
   const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',masterFile(store),iv);
   const body=Buffer.concat([cipher.update(key,'utf8'),cipher.final()]);
@@ -57,7 +65,19 @@ function modelValid(provider,model) {
 async function providerCall(url, options, transport = fetch) {
   let response;
   try { response=await transport(url,{signal:AbortSignal.timeout(45000),...options}); }
-  catch {fail(503,'ai_connection_failed');}
+  catch (error) {
+    const knownCodes=['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ECONNRESET','ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_ABORTED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN','CERT_HAS_EXPIRED'];
+    let reason=error.name==='TimeoutError'?'timeout':'transport_error';
+    for (let cause=error,depth=0;cause && depth<6;cause=cause.cause,depth++) {
+      const proxyStatus=/Proxy response [(](403|407|502|503|504)[)]/i.exec(cause.message??'')?.[1];
+      if (proxyStatus) { reason='proxy_http_'+proxyStatus; break; }
+      if (knownCodes.includes(cause.code)) reason=cause.code;
+    }
+    console.warn('[AI] host=%s connection=%s',new URL(url).hostname,reason);
+    fail(503,'ai_connection_failed');
+  }
+  console.info('[AI] host=%s http=%d',new URL(url).hostname,response.status);
   if (response.status===401) fail(422,'ai_key_rejected');
   if (response.status===403) fail(403,'ai_provider_forbidden');
   if (response.status===402) fail(402,'ai_credit_required');
@@ -76,8 +96,24 @@ function compatibleChat(provider,key,model,messages,max=4096,transport) {
 }
 
 export async function generate(store,user,provider,instruction,input,transport = fetch) {
+  const started=Date.now();
+  try {
+    const result=await generateResponse(store,user,provider,instruction,input,transport);
+    console.info('[AI] provider=%s result=ok duration_ms=%d',provider,Date.now()-started);
+    return result;
+  } catch (error) {
+    console.warn('[AI] provider=%s result=%s duration_ms=%d',provider,
+      error.code?.startsWith('ai_')?error.code:'internal_error',Date.now()-started);
+    throw error;
+  }
+}
+
+async function generateResponse(store,user,provider,instruction,input,transport) {
   const {key,model}=credentials(store,user.org,provider);
-  if (!key||!modelValid(provider,model)) fail(503,'ai_unavailable');
+  if (!key||!modelValid(provider,model)) {
+    console.warn('[AI] provider=%s configuration=%s',provider,!key?'missing_key':'invalid_model');
+    fail(503,'ai_unavailable');
+  }
   let output;
   if (provider!=='gemini') {
     const data=await compatibleChat(provider,key,model,[{role:'system',content:instruction+' Return only one JSON object, without markdown or commentary.'},

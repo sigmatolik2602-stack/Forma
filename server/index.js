@@ -9,7 +9,7 @@ import { addDocument, documentData, updateDocument, changeDocumentStatus, issueD
 import { builtIn, listTemplates, saveTemplate, systemTemplates } from './templates.js';
 import { workspaceRoutes } from './workspace.js';
 import { assetRoutes, rasterPage } from './assets.js';
-import { aiRoutes } from './ai.js';
+import { aiRoutes, logAiStartup } from './ai.js';
 import { batchRoutes, workOnce } from './batches.js';
 import { extraRoutes } from './integrations.js';
 import { providerFetch } from './transport.js';
@@ -213,6 +213,7 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   try { process.loadEnvFile(join(root,'.env')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (process.env.FORMA_DATABASE_URL) throw Error('The JavaScript server uses SQLite. Unset FORMA_DATABASE_URL and use FORMA_DB.');
   const {app}=createApp();
+  logAiStartup();
   const port=Number(process.env.PORT||process.env.FORMA_PORT||8000),host=process.env.FORMA_HOST_BIND||'127.0.0.1';
   app.listen(port,host,()=>console.log(`Forma · Atlas  http://${host==='0.0.0.0'?'localhost':host}:${port}`));
 }

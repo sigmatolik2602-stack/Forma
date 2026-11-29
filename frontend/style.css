@@ -161,3 +161,11 @@ dialog .row-title { min-width: min(100%, 12rem); overflow-wrap: anywhere; }
 dialog .row-title small { white-space: normal; overflow-wrap: anywhere; }
 dialog .document-row button { white-space: normal; }
 .flow-line-gap { display: block; pointer-events: none; user-select: none; }
+.rich-scroll .rich-paper.flow-continuous {
+  background: white;
+  min-height: 430px;
+}
+.rich-paper.flow-continuous .tiptap > [data-page-break] {
+  border-top: 1px dashed var(--line);
+  margin-block: .75rem;
+}
